@@ -1259,6 +1259,17 @@
         const LOCAL_BASELINE_KEY = 'kryukov_baseline_v20';
         const LOCAL_UNITS_KEY = 'hvac_units_master_vip_v16';
         const LOCAL_HISTORY_KEY = 'hvac_objects_history_v2';
+        const LOCAL_DELETED_HISTORY_KEY = 'hvac_deleted_estimates_v1';
+        let hasInitialCloudSync = false;
+
+        function getDeletedEstimateIds() {
+            try { return new Set(JSON.parse(localStorage.getItem(LOCAL_DELETED_HISTORY_KEY) || '[]')); } catch(e) { return new Set(); }
+        }
+        function markEstimateDeleted(id) {
+            const s = getDeletedEstimateIds();
+            s.add(id);
+            localStorage.setItem(LOCAL_DELETED_HISTORY_KEY, JSON.stringify(Array.from(s).slice(-300)));
+        }
 
         const CLOUD_PRICE_DOC = 'price_list_master_pro_v16';
         const CLOUD_BASELINE_DOC = 'baseline_master_pro_v16';
@@ -1413,14 +1424,28 @@
 
         function startRealtimeProjectsSync() {
             db.collection("estimates").onSnapshot((snapshot) => {
+                const deletedIds = getDeletedEstimateIds();
                 const cloudMap = new Map();
-                snapshot.forEach(doc => { const data = doc.data(); if (data && data.id) cloudMap.set(data.id, data); });
-                savedObjects.forEach(localObj => {
-                    if (localObj && localObj.id && !cloudMap.has(localObj.id)) {
-                        db.collection("estimates").doc(localObj.id).set(localObj).catch(console.error);
-                        cloudMap.set(localObj.id, localObj);
+                snapshot.forEach(doc => {
+                    const data = doc.data();
+                    const docId = (data && data.id) ? data.id : doc.id;
+                    if (deletedIds.has(docId) || deletedIds.has(doc.id)) {
+                        db.collection("estimates").doc(doc.id).delete().catch(console.error);
+                        return;
                     }
+                    if (data && data.id) cloudMap.set(data.id, data);
                 });
+                if (!hasInitialCloudSync) {
+                    hasInitialCloudSync = true;
+                    savedObjects.forEach(localObj => {
+                        if (localObj && localObj.id && localObj.pendingCloudSync && !deletedIds.has(localObj.id) && !cloudMap.has(localObj.id)) {
+                            const cleanObj = { ...localObj };
+                            delete cleanObj.pendingCloudSync;
+                            db.collection("estimates").doc(localObj.id).set(cleanObj).catch(console.error);
+                            cloudMap.set(localObj.id, cleanObj);
+                        }
+                    });
+                }
                 savedObjects = Array.from(cloudMap.values()).sort((a, b) => (b.id || '').localeCompare(a.id || ''));
                 localStorage.setItem(LOCAL_HISTORY_KEY, JSON.stringify(savedObjects));
                 updateHistoryBadge();
@@ -1431,8 +1456,17 @@
 
         function syncProjectsFromCloud(showNotification = false) {
             db.collection("estimates").get().then((snapshot) => {
+                const deletedIds = getDeletedEstimateIds();
                 const cloudMap = new Map();
-                snapshot.forEach(doc => { const data = doc.data(); if (data && data.id) cloudMap.set(data.id, data); });
+                snapshot.forEach(doc => {
+                    const data = doc.data();
+                    const docId = (data && data.id) ? data.id : doc.id;
+                    if (deletedIds.has(docId) || deletedIds.has(doc.id)) {
+                        db.collection("estimates").doc(doc.id).delete().catch(console.error);
+                        return;
+                    }
+                    if (data && data.id) cloudMap.set(data.id, data);
+                });
                 savedObjects = Array.from(cloudMap.values()).sort((a, b) => (b.id || '').localeCompare(a.id || ''));
                 localStorage.setItem(LOCAL_HISTORY_KEY, JSON.stringify(savedObjects));
                 updateHistoryBadge(); renderHistoryList();
@@ -1622,14 +1656,17 @@
                 totalProfit: totals.totalProfit
             };
 
-            savedObjects.unshift(record);
+            savedObjects.unshift({ ...record, pendingCloudSync: true });
             localStorage.setItem(LOCAL_HISTORY_KEY, JSON.stringify(savedObjects));
             updateHistoryBadge();
 
             db.collection("estimates").doc(record.id).set(record).then(() => {
+                const savedRec = savedObjects.find(o => o.id === record.id);
+                if (savedRec) delete savedRec.pendingCloudSync;
+                localStorage.setItem(LOCAL_HISTORY_KEY, JSON.stringify(savedObjects));
                 showToast(`Проект «${address}» сохранен в облако!`);
             }).catch(err => {
-                showToast(`Сохранено локально`);
+                showToast(`Сохранено локально (синхронизируется при сети)`);
             });
         }
 
@@ -1726,12 +1763,19 @@
             activeUnitIndex = 0; syncActiveUnitToUI(); saveState(); renderAll(); toggleHistoryModal(); showToast(`Загружен: ${obj.address}`);
         }
 
-        function deleteObjectFromHistory(id) {
+        async function deleteObjectFromHistory(id) {
             if (!confirm('Удалить проект из архива?')) return;
+            markEstimateDeleted(id);
             savedObjects = savedObjects.filter(o => o.id !== id);
             localStorage.setItem(LOCAL_HISTORY_KEY, JSON.stringify(savedObjects));
-            db.collection("estimates").doc(id).delete().catch(console.error);
             updateHistoryBadge(); renderHistoryList();
+            try {
+                await db.collection("estimates").doc(id).delete();
+                showToast('Проект удалён из облака');
+            } catch (err) {
+                console.error(err);
+                showToast('Удалено локально (облако очистится при связи)');
+            }
         }
 
         function exportHistoryJson() {
@@ -2346,7 +2390,7 @@
                 </g>
                 <!-- Диагональная лёгкая печать качества по центру: MASTER PRO • HVAC -->
                 <g transform="rotate(-25 160 160)" stroke="none">
-                    <text x="160" y="166" text-anchor="middle" font-family="'Inter', Arial, sans-serif" font-size="14" font-weight="900" letter-spacing="4" fill="#0f172a" fill-opacity="0.045">MASTER PRO • КЛИМАТ</text>
+                    <text x="160" y="166" text-anchor="middle" font-family="'Segoe UI', Arial, sans-serif" font-size="14" font-weight="700" letter-spacing="4" fill="#0f172a" fill-opacity="0.045">MASTER PRO • КЛИМАТ</text>
                 </g>
             </svg>`;
             return `url("data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}")`;
@@ -2367,16 +2411,18 @@
 
         function buildDocThemeHeaderHtml(title, subtitle, today, badgeText) {
             return `
-            <div style="border-top:4px solid #059669; background:linear-gradient(90deg, #ecfdf5 0%, #f0f9ff 100%); border:1px solid #cbd5e1; border-top-width:4px; border-top-color:#059669; border-radius:8px; padding:10px 14px; margin-bottom:12px;">
+            <div style="background:#ffffff; border:1px solid #cbd5e1; border-top:4px solid #0f172a; border-radius:4px; padding:14px 16px; margin-bottom:14px;">
                 <table style="width:100%; border-collapse:collapse;">
                     <tr>
-                        <td style="width:54px; vertical-align:middle; padding-right:10px;">${getHvacHeaderSvgIcon()}</td>
+                        <td style="width:52px; vertical-align:middle; padding-right:12px;">${getHvacHeaderSvgIcon()}</td>
                         <td style="vertical-align:middle;">
-                            <div style="font-size:16px; font-weight:900; text-transform:uppercase; color:#0f172a; letter-spacing:0.02em;">${title}</div>
-                            <div style="font-size:11px; color:#475569; margin-top:2px;">${subtitle} • Дата: <b style="color:#0f172a;">${today}</b></div>
+                            <div style="font-size:17px; font-weight:700; text-transform:uppercase; color:#0f172a; letter-spacing:0.03em;">${title}</div>
+                            <div style="font-size:11.5px; color:#475569; margin-top:3px;">${subtitle}</div>
                         </td>
-                        <td style="text-align:right; vertical-align:middle; white-space:nowrap;">
-                            <span style="display:inline-block; background:#ffffff; border:1px solid #a7f3d0; color:#065f46; font-size:10px; font-weight:800; padding:4px 9px; border-radius:999px;">❄️ ${badgeText}</span>
+                        <td style="text-align:right; vertical-align:middle; white-space:nowrap; border-left:1px solid #e2e8f0; padding-left:14px;">
+                            <div style="font-size:10px; font-weight:700; text-transform:uppercase; color:#0284c7; letter-spacing:0.05em;">${badgeText}</div>
+                            <div style="font-size:12px; font-weight:700; color:#0f172a; margin-top:2px;">от ${today}</div>
+                            <div style="font-size:10px; color:#64748b; margin-top:1px;">Действительно 14 дней</div>
                         </td>
                     </tr>
                 </table>
@@ -2390,24 +2436,24 @@
             const phone = document.getElementById('objPhone').value.trim();
             const today = new Date().toLocaleDateString('ru-RU');
 
-            const headerHtml = buildDocThemeHeaderHtml('ПРИМЕРНЫЙ РАСЧЁТ СТОИМОСТИ', 'Предварительная смета работ и материалов', today, 'КЛИМАТ • СМЕТА');
+            const headerHtml = buildDocThemeHeaderHtml('ПРИМЕРНЫЙ РАСЧЁТ СТОИМОСТИ', 'Предварительная смета работ и материалов', today, 'КОММЕРЧЕСКАЯ СМЕТА');
             const orgHtml = buildOrgHtmlBlock();
 
             const metaHtml = (address || client || phone) ? `
-            <table style="width:100%; border-collapse:collapse; background:#f1f5f9; border:1px solid #cbd5e1; margin-bottom:14px; font-size:12px;">
+            <table style="width:100%; border-collapse:collapse; background:#f8fafc; border:1px solid #cbd5e1; border-left:4px solid #0284c7; margin-bottom:14px; font-size:12px;">
                 <tr>
-                    <td style="padding:8px 10px; width:34%; vertical-align:top; border-right:1px solid #cbd5e1;"><span style="color:#64748b; display:block; font-size:10px; text-transform:uppercase;">Объект / Адрес:</span><strong style="color:#0f172a;">${address || '—'}</strong></td>
-                    <td style="padding:8px 10px; width:33%; vertical-align:top; border-right:1px solid #cbd5e1;"><span style="color:#64748b; display:block; font-size:10px; text-transform:uppercase;">Заказчик:</span><strong style="color:#0f172a;">${client || '—'}</strong></td>
-                    <td style="padding:8px 10px; width:33%; vertical-align:top;"><span style="color:#64748b; display:block; font-size:10px; text-transform:uppercase;">Телефон:</span><strong style="color:#0f172a; white-space:nowrap;">${phone || '—'}</strong></td>
+                    <td style="padding:9px 12px; width:36%; vertical-align:top; border-right:1px solid #e2e8f0;"><span style="color:#64748b; display:block; font-size:10px; font-weight:700; text-transform:uppercase; letter-spacing:0.03em; margin-bottom:2px;">Объект / Адрес</span><strong style="color:#0f172a; font-size:12.5px;">${address || '—'}</strong></td>
+                    <td style="padding:9px 12px; width:32%; vertical-align:top; border-right:1px solid #e2e8f0;"><span style="color:#64748b; display:block; font-size:10px; font-weight:700; text-transform:uppercase; letter-spacing:0.03em; margin-bottom:2px;">Заказчик</span><strong style="color:#0f172a; font-size:12.5px;">${client || '—'}</strong></td>
+                    <td style="padding:9px 12px; width:32%; vertical-align:top;"><span style="color:#64748b; display:block; font-size:10px; font-weight:700; text-transform:uppercase; letter-spacing:0.03em; margin-bottom:2px;">Контактный телефон</span><strong style="color:#0f172a; font-size:12.5px; white-space:nowrap;">${phone || '—'}</strong></td>
                 </tr>
             </table>` : '';
 
             let rowsHtml = '';
             let idx = 1;
-            units.forEach(u => {
+            units.forEach((u, uIdx) => {
                 const ut = computeUnitTotals(u);
                 if (units.length > 1) {
-                    rowsHtml += `<tr style="background:#e2e8f0; color:#0f172a; font-weight:700;"><td colspan="5" style="border:1px solid #cbd5e1; padding:6px 10px;">❄️ ${u.title}</td><td style="border:1px solid #cbd5e1; padding:6px 10px; text-align:right; white-space:nowrap;">${ut.totalClient.toLocaleString('ru-RU')} ₽</td></tr>`;
+                    rowsHtml += `<tr style="background:#eef2f7; color:#0f172a; font-weight:700;"><td colspan="5" style="border:1px solid #cbd5e1; border-left:4px solid #0284c7; padding:7px 10px;">Система ${uIdx + 1}: ${u.title}</td><td style="border:1px solid #cbd5e1; padding:7px 10px; text-align:right; white-space:nowrap;">${ut.totalClient.toLocaleString('ru-RU')} ₽</td></tr>`;
                 }
                 if (u.eqName || ut.eqRetail > 0) {
                     rowsHtml += `<tr style="background:#ffffff;"><td style="border:1px solid #cbd5e1; padding:6px; text-align:center; color:#64748b;">${idx++}</td><td style="border:1px solid #cbd5e1; padding:6px 10px; font-weight:600; color:#0f172a;">${u.eqName || 'Климатическое оборудование'}</td><td style="border:1px solid #cbd5e1; padding:6px; text-align:center; color:#475569;">компл</td><td style="border:1px solid #cbd5e1; padding:6px; text-align:center; font-weight:500;">1</td><td style="border:1px solid #cbd5e1; padding:6px 10px; text-align:right; white-space:nowrap;">${ut.eqRetail.toLocaleString('ru-RU')}</td><td style="border:1px solid #cbd5e1; padding:6px 10px; text-align:right; font-weight:600; white-space:nowrap;">${ut.eqRetail.toLocaleString('ru-RU')}</td></tr>`;
@@ -2416,52 +2462,66 @@
                     const q = (u.quantities && u.quantities[item.id]) ? u.quantities[item.id] : 0; if (q <= 0) return;
                     const unitPrice = getItemEffectiveUnitPrice(item, ut.mult, ut.pipeSpec);
                     const rowSum = round10(unitPrice * q);
-                    rowsHtml += `<tr style="background:${idx % 2 === 0 ? '#f8fafc' : '#ffffff'};"><td style="border:1px solid #cbd5e1; padding:6px; text-align:center; color:#64748b;">${idx++}</td><td style="border:1px solid #cbd5e1; padding:6px 10px; color:#1e293b;">${item.name}</td><td style="border:1px solid #cbd5e1; padding:6px; text-align:center; color:#475569;">${item.unit}</td><td style="border:1px solid #cbd5e1; padding:6px; text-align:center; font-weight:500;">${q}</td><td style="border:1px solid #cbd5e1; padding:6px 10px; text-align:right; white-space:nowrap;">${unitPrice.toLocaleString('ru-RU')}</td><td style="border:1px solid #cbd5e1; padding:6px 10px; text-align:right; font-weight:500; color:#0f172a; white-space:nowrap;">${rowSum.toLocaleString('ru-RU')}</td></tr>`;
+                    rowsHtml += `<tr style="background:${idx % 2 === 0 ? '#f8fafc' : '#ffffff'};"><td style="border:1px solid #cbd5e1; padding:6px; text-align:center; color:#64748b;">${idx++}</td><td style="border:1px solid #cbd5e1; padding:6px 10px; color:#1e293b;">${item.name}</td><td style="border:1px solid #cbd5e1; padding:6px; text-align:center; color:#475569;">${item.unit}</td><td style="border:1px solid #cbd5e1; padding:6px; text-align:center; font-weight:500;">${q}</td><td style="border:1px solid #cbd5e1; padding:6px 10px; text-align:right; white-space:nowrap;">${unitPrice.toLocaleString('ru-RU')}</td><td style="border:1px solid #cbd5e1; padding:6px 10px; text-align:right; font-weight:600; color:#0f172a; white-space:nowrap;">${rowSum.toLocaleString('ru-RU')}</td></tr>`;
                 });
             });
 
-            rowsHtml += `
-            <tr style="background-color:#f1f5f9; color:#334155; font-weight:600; page-break-inside:avoid;">
-                <td colspan="5" style="border:1px solid #cbd5e1; padding:6px 10px; text-align:right;">Работы: ${t.clientWork.toLocaleString('ru-RU')} ₽ • Материалы: ${t.clientMat.toLocaleString('ru-RU')} ₽${t.eqRetail > 0 ? ` • Оборудование: ${t.eqRetail.toLocaleString('ru-RU')} ₽` : ''}</td>
-                <td style="border:1px solid #cbd5e1; padding:6px 10px; text-align:right; white-space:nowrap;">${t.subtotalClient.toLocaleString('ru-RU')} ₽</td>
-            </tr>`;
+            const summaryHtml = `
+            <table style="width:100%; border-collapse:collapse; margin-bottom:12px; page-break-inside:avoid;">
+                <tr>
+                    <td style="width:54%; vertical-align:top; padding-right:14px;">
+                        <div style="background:#f8fafc; border:1px solid #cbd5e1; border-radius:4px; padding:10px 12px; font-size:11px; color:#475569; line-height:1.45;">
+                            <div style="font-weight:700; color:#0f172a; margin-bottom:4px; text-transform:uppercase; font-size:10px;">Примечание к расчёту</div>
+                            * Данный расчёт является предварительным (на согласование объёма работ и материалов). Итоговая стоимость фиксируется по фактически выполненным работам и метражу трассы.
+                        </div>
+                    </td>
+                    <td style="width:46%; vertical-align:top;">
+                        <table style="width:100%; border-collapse:collapse; border:1px solid #cbd5e1; background:#ffffff; font-size:12px;">
+                            <tr>
+                                <td style="padding:6px 10px; border-bottom:1px solid #e2e8f0; color:#475569;">Монтажные работы:</td>
+                                <td style="padding:6px 10px; border-bottom:1px solid #e2e8f0; text-align:right; font-weight:600; color:#0f172a; white-space:nowrap;">${t.clientWork.toLocaleString('ru-RU')} ₽</td>
+                            </tr>
+                            <tr>
+                                <td style="padding:6px 10px; border-bottom:1px solid #e2e8f0; color:#475569;">Расходные материалы:</td>
+                                <td style="padding:6px 10px; border-bottom:1px solid #e2e8f0; text-align:right; font-weight:600; color:#0f172a; white-space:nowrap;">${t.clientMat.toLocaleString('ru-RU')} ₽</td>
+                            </tr>
+                            ${t.eqRetail > 0 ? `<tr>
+                                <td style="padding:6px 10px; border-bottom:1px solid #e2e8f0; color:#475569;">Оборудование:</td>
+                                <td style="padding:6px 10px; border-bottom:1px solid #e2e8f0; text-align:right; font-weight:600; color:#0f172a; white-space:nowrap;">${t.eqRetail.toLocaleString('ru-RU')} ₽</td>
+                            </tr>` : ''}
+                            ${t.discountRub > 0 ? `<tr style="background:#fff1f2; color:#be123c;">
+                                <td style="padding:6px 10px; border-bottom:1px solid #fecdd3; font-weight:700;">Скидка клиента:</td>
+                                <td style="padding:6px 10px; border-bottom:1px solid #fecdd3; text-align:right; font-weight:700; white-space:nowrap;">−${t.discountRub.toLocaleString('ru-RU')} ₽</td>
+                            </tr>` : ''}
+                            <tr style="background:#0f172a; color:#ffffff;">
+                                <td style="padding:10px; font-weight:700; font-size:12.5px; text-transform:uppercase; letter-spacing:0.03em;">Итого к оплате:</td>
+                                <td style="padding:10px; text-align:right; font-weight:700; font-size:15px; white-space:nowrap; color:#6ee7b7;">${t.finalClient.toLocaleString('ru-RU')} ₽</td>
+                            </tr>
+                        </table>
+                    </td>
+                </tr>
+            </table>`;
 
-            if (t.discountRub > 0) {
-                rowsHtml += `
-                <tr style="background-color:#fff1f2; color:#be123c; font-weight:700; page-break-inside:avoid;">
-                    <td colspan="5" style="border:1px solid #cbd5e1; padding:6px 10px; text-align:right;">Скидка клиента:</td>
-                    <td style="border:1px solid #cbd5e1; padding:6px 10px; text-align:right; white-space:nowrap;">−${t.discountRub.toLocaleString('ru-RU')} ₽</td>
-                </tr>`;
-            }
-
-            rowsHtml += `
-            <tr style="font-weight:800; background-color:#ecfdf5; color:#065f46; font-size:13px; page-break-inside:avoid;">
-                <td colspan="5" style="border:1px solid #cbd5e1; padding:10px; text-align:right; text-transform:uppercase;">Итоговая стоимость к оплате:</td>
-                <td style="border:1px solid #cbd5e1; padding:10px; text-align:right; white-space:nowrap;">${t.finalClient.toLocaleString('ru-RU')} ₽</td>
-            </tr>`;
-
-            return `<div style="font-family:'Inter', Arial, sans-serif; font-size:12px; line-height:1.4; color:#0f172a; background-color:#ffffff; background-image:${getHvacWatermarkBgUrl()}; background-repeat:repeat; background-size:220px 220px; border:1px solid #cbd5e1; border-radius:10px; padding:16px 18px;">
+            return `<div style="font-family:'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif; font-variant-numeric:tabular-nums; font-size:12px; line-height:1.4; color:#0f172a; background-color:#ffffff; background-image:${getHvacWatermarkBgUrl()}; background-repeat:repeat; background-size:260px 260px; border:1px solid #cbd5e1; border-radius:4px; padding:18px 20px;">
                 ${headerHtml}
                 ${orgHtml}
                 ${metaHtml}
-                <table style="width:100%; border-collapse:collapse; border:1px solid #cbd5e1; margin-bottom:12px; background:rgba(255,255,255,0.92);">
+                <table style="width:100%; border-collapse:collapse; border:1px solid #cbd5e1; margin-bottom:14px; background:rgba(255,255,255,0.94);">
                     <thead>
-                        <tr style="background-color:#1e293b; color:#ffffff;">
-                            <th style="border:1px solid #1e293b; padding:8px 6px; text-align:center; width:30px;">№</th>
-                            <th style="border:1px solid #1e293b; padding:8px 10px; text-align:left;">Наименование работ и материалов</th>
-                            <th style="border:1px solid #1e293b; padding:8px 6px; text-align:center; width:50px;">Ед.</th>
-                            <th style="border:1px solid #1e293b; padding:8px 6px; text-align:center; width:60px;">Кол-во</th>
-                            <th style="border:1px solid #1e293b; padding:8px 10px; text-align:right; width:90px;">Цена, ₽</th>
-                            <th style="border:1px solid #1e293b; padding:8px 10px; text-align:right; width:100px;">Сумма, ₽</th>
+                        <tr style="background-color:#0f172a; color:#ffffff;">
+                            <th style="border:1px solid #0f172a; padding:8px 6px; text-align:center; width:30px; font-weight:600;">№</th>
+                            <th style="border:1px solid #0f172a; padding:8px 10px; text-align:left; font-weight:600;">Наименование работ и материалов</th>
+                            <th style="border:1px solid #0f172a; padding:8px 6px; text-align:center; width:50px; font-weight:600;">Ед.</th>
+                            <th style="border:1px solid #0f172a; padding:8px 6px; text-align:center; width:60px; font-weight:600;">Кол-во</th>
+                            <th style="border:1px solid #0f172a; padding:8px 10px; text-align:right; width:90px; font-weight:600;">Цена, ₽</th>
+                            <th style="border:1px solid #0f172a; padding:8px 10px; text-align:right; width:100px; font-weight:600;">Сумма, ₽</th>
                         </tr>
                     </thead>
                     <tbody>${rowsHtml}</tbody>
                 </table>
-                <div style="margin-top:12px; padding:10px 12px; background-color:#f8fafc; border:1px solid #e2e8f0; border-radius:8px; font-size:11px; color:#475569; page-break-inside:avoid;">
-                    * Данный расчёт является предварительным (на согласование объёма работ и материалов). Итоговая сумма фиксируется по фактически выполненным работам и метражу трассы.
-                </div>
-                <div style="margin-top:10px; padding-top:8px; border-top:1px solid #cbd5e1; font-size:10px; color:#64748b; display:flex; justify-content:space-between;">
-                    <span>❄️ Климатические системы • Инженерный расчёт и монтаж</span>
+                ${summaryHtml}
+                <div style="margin-top:8px; padding-top:8px; border-top:1px solid #cbd5e1; font-size:10.5px; color:#64748b; display:flex; justify-content:space-between;">
+                    <span>Инженерный расчёт и монтаж климатических систем</span>
                     <span>Сформировано ${today}</span>
                 </div>
             </div>`;
@@ -2500,7 +2560,7 @@
                 </tr>`;
             });
 
-            return `<div style="font-family:'Inter', Arial, sans-serif; font-size:11.5px; line-height:1.38; color:#0f172a; background-color:#ffffff; background-image:${getHvacWatermarkBgUrl()}; background-repeat:repeat; background-size:220px 220px; border:1px solid #cbd5e1; border-radius:10px; padding:16px 18px;">
+            return `<div style="font-family:'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif; font-variant-numeric:tabular-nums; font-size:11.5px; line-height:1.38; color:#0f172a; background-color:#ffffff; background-image:${getHvacWatermarkBgUrl()}; background-repeat:repeat; background-size:260px 260px; border:1px solid #cbd5e1; border-radius:4px; padding:16px 18px;">
                 ${buildDocThemeHeaderHtml('ПРАЙС-ЛИСТ НА МОНТАЖНЫЕ РАБОТЫ', 'Актуальные расценки на монтаж климатического оборудования', today, 'МОНТАЖ HVAC')}
                 ${buildOrgHtmlBlock()}
 
@@ -2729,7 +2789,7 @@
             ctx.rotate(-Math.PI / 6);
             ctx.fillStyle = '#0f172a';
             ctx.globalAlpha = 0.028;
-            ctx.font = '900 64px Inter, Arial, sans-serif';
+            ctx.font = '700 60px "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif';
             ctx.textAlign = 'center';
             ctx.textBaseline = 'middle';
             ctx.fillText('ИНЖЕНЕРНЫЙ КЛИМАТ • СМЕТА', 0, 0);
@@ -2754,7 +2814,7 @@
             const M = 76;
             const CW = 1588 - M * 2; // 1436 px
             const MAX_Y = 2246 - 96; // 2150 px
-            const FONT_FAMILY = 'Inter, Arial, sans-serif';
+            const FONT_FAMILY = '"Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif';
             const pages = [];
             let page = createPdfPageCanvas();
             let y = M;
@@ -2787,54 +2847,57 @@
             function drawHvacBannerHeader(title, subtitle, badgeText) {
                 const ctx = page.ctx;
                 const bh = 114;
-                const grad = ctx.createLinearGradient(M, y, M + CW, y);
-                grad.addColorStop(0, 'rgba(236, 253, 245, 0.96)');
-                grad.addColorStop(1, 'rgba(240, 249, 255, 0.96)');
-                ctx.fillStyle = grad;
+                ctx.fillStyle = '#ffffff';
                 ctx.fillRect(M, y, CW, bh);
                 ctx.strokeStyle = '#cbd5e1';
                 ctx.lineWidth = 2;
                 ctx.strokeRect(M, y, CW, bh);
 
-                // Верхний изумрудно-голубой акцент баннера
-                const topBar = ctx.createLinearGradient(M, y, M + CW, y);
-                topBar.addColorStop(0, '#059669');
-                topBar.addColorStop(1, '#0284c7');
-                ctx.fillStyle = topBar;
+                // Верхний строгий деловой акцент
+                ctx.fillStyle = '#0f172a';
                 ctx.fillRect(M, y, CW, 7);
 
                 // Эмблема с кондиционером и снежинкой слева
                 const ix = M + 20, iy = y + 20, iw = 76, ih = 76;
-                ctx.fillStyle = '#ffffff';
+                ctx.fillStyle = '#f8fafc';
                 ctx.fillRect(ix, iy, iw, ih);
-                ctx.strokeStyle = '#10b981';
-                ctx.lineWidth = 2.2;
+                ctx.strokeStyle = '#cbd5e1';
+                ctx.lineWidth = 2;
                 ctx.strokeRect(ix, iy, iw, ih);
                 drawAcUnitCanvas(ctx, ix + 10, iy + 13, 56, 23, '#0f172a', 1, 2.5, true);
-                drawSnowflakeCanvas(ctx, ix + 56, iy + 56, 13, '#059669', 1, 2.2);
+                drawSnowflakeCanvas(ctx, ix + 56, iy + 56, 13, '#0284c7', 1, 2.2);
 
                 // Заголовок и подзаголовок
                 ctx.fillStyle = '#0f172a';
-                ctx.font = `800 30px ${FONT_FAMILY}`;
+                ctx.font = `700 30px ${FONT_FAMILY}`;
                 ctx.textAlign = 'left';
-                ctx.fillText(title, ix + iw + 22, y + 43);
+                ctx.fillText(title, ix + iw + 24, y + 43);
 
                 ctx.fillStyle = '#475569';
-                ctx.font = `500 20px ${FONT_FAMILY}`;
-                ctx.fillText(`${subtitle} • Дата: ${today}`, ix + iw + 22, y + 79);
+                ctx.font = `400 20px ${FONT_FAMILY}`;
+                ctx.fillText(subtitle, ix + iw + 24, y + 79);
 
-                // Правый тематический бейдж
-                const bw = 248, bkh = 40, bx = M + CW - bw - 20, by = y + 38;
-                ctx.fillStyle = '#ffffff';
-                ctx.fillRect(bx, by, bw, bkh);
-                ctx.strokeStyle = '#6ee7b7';
+                // Правый блок даты и статуса документа
+                const rx = M + CW - 270;
+                ctx.strokeStyle = '#e2e8f0';
                 ctx.lineWidth = 2;
-                ctx.strokeRect(bx, by, bw, bkh);
-                drawSnowflakeCanvas(ctx, bx + 22, by + bkh / 2, 10, '#0284c7', 1, 2);
-                ctx.fillStyle = '#065f46';
-                ctx.font = `800 17px ${FONT_FAMILY}`;
-                ctx.textAlign = 'left';
-                ctx.fillText(badgeText, bx + 42, by + bkh / 2);
+                ctx.beginPath();
+                ctx.moveTo(rx, y + 20);
+                ctx.lineTo(rx, y + bh - 16);
+                ctx.stroke();
+
+                ctx.fillStyle = '#0284c7';
+                ctx.font = `700 16px ${FONT_FAMILY}`;
+                ctx.textAlign = 'right';
+                ctx.fillText(badgeText, M + CW - 22, y + 36);
+
+                ctx.fillStyle = '#0f172a';
+                ctx.font = `700 21px ${FONT_FAMILY}`;
+                ctx.fillText(`от ${today}`, M + CW - 22, y + 66);
+
+                ctx.fillStyle = '#64748b';
+                ctx.font = `400 16px ${FONT_FAMILY}`;
+                ctx.fillText('Действительно 14 дней', M + CW - 22, y + 92);
 
                 y += bh + 18;
             }
@@ -3013,17 +3076,19 @@
                 const client = document.getElementById('objClient').value.trim();
                 const phone = document.getElementById('objPhone').value.trim();
 
-                // Шапка сметы (тематический HVAC-баннер)
-                drawHvacBannerHeader('ПРИМЕРНЫЙ РАСЧЁТ СТОИМОСТИ', 'Предварительная смета работ и материалов', 'КЛИМАТ • СМЕТА');
+                // Шапка сметы (деловой бланк)
+                drawHvacBannerHeader('ПРИМЕРНЫЙ РАСЧЁТ СТОИМОСТИ', 'Предварительная смета работ и материалов', 'КОММЕРЧЕСКАЯ СМЕТА');
                 drawOrgCanvasBlock();
 
                 if (address || client || phone) {
                     const mCols = [520, 480, 436];
-                    const metaH = 74;
-                    drawCellBox(M, y, mCols[0], metaH, '#f1f5f9');
-                    drawCellBox(M + mCols[0], y, mCols[1], metaH, '#f1f5f9');
-                    drawCellBox(M + mCols[0] + mCols[1], y, mCols[2], metaH, '#f1f5f9');
-                    const labels = ['ОБЪЕКТ / АДРЕС:', 'ЗАКАЗЧИК:', 'ТЕЛЕФОН:'];
+                    const metaH = 78;
+                    drawCellBox(M, y, mCols[0], metaH, '#f8fafc');
+                    drawCellBox(M + mCols[0], y, mCols[1], metaH, '#f8fafc');
+                    drawCellBox(M + mCols[0] + mCols[1], y, mCols[2], metaH, '#f8fafc');
+                    page.ctx.fillStyle = '#0284c7';
+                    page.ctx.fillRect(M, y, 6, metaH);
+                    const labels = ['ОБЪЕКТ / АДРЕС', 'ЗАКАЗЧИК', 'КОНТАКТНЫЙ ТЕЛЕФОН'];
                     const vals = [address || '—', client || '—', phone || '—'];
                     let mx = M;
                     for (let i = 0; i < 3; i++) {
@@ -3047,7 +3112,7 @@
                     const aligns = ['center', 'left', 'center', 'center', 'right', 'right'];
                     let cx = M;
                     for (let i = 0; i < 6; i++) {
-                        drawCellBox(cx, y, cols[i], 46, '#1e293b', '#1e293b');
+                        drawCellBox(cx, y, cols[i], 46, '#0f172a', '#0f172a');
                         page.ctx.fillStyle = '#ffffff';
                         page.ctx.font = `700 21px ${FONT_FAMILY}`;
                         page.ctx.textAlign = aligns[i];
@@ -3154,51 +3219,65 @@
                     });
                 });
 
-                const leftW = cols[0] + cols[1] + cols[2] + cols[3] + cols[4];
-                // Строка подытога
-                ensureSpace(160);
-                drawCellBox(M, y, leftW, 44, '#f1f5f9');
-                drawCellBox(M + leftW, y, cols[5], 44, '#f1f5f9');
-                page.ctx.fillStyle = '#334155';
-                page.ctx.font = `600 20px ${FONT_FAMILY}`;
-                page.ctx.textAlign = 'right';
-                const subText = `Работы: ${t.clientWork.toLocaleString('ru-RU')} ₽ • Материалы: ${t.clientMat.toLocaleString('ru-RU')} ₽${t.eqRetail > 0 ? ` • Оборудование: ${t.eqRetail.toLocaleString('ru-RU')} ₽` : ''}`;
-                page.ctx.fillText(subText, M + leftW - 14, y + 22);
-                page.ctx.fillText(`${t.subtotalClient.toLocaleString('ru-RU')} ₽`, M + CW - 14, y + 22);
-                y += 44;
+                // Итоговый двухколоночный блок (Примечание слева + Сводка и ИТОГО справа)
+                const summaryLinesCount = 2 + (t.eqRetail > 0 ? 1 : 0) + (t.discountRub > 0 ? 1 : 0);
+                const sumRowH = 42;
+                const totalRowH = 56;
+                const sumBoxH = summaryLinesCount * sumRowH + totalRowH;
+                const leftBoxW = Math.round(CW * 0.52);
+                const gapW = 24;
+                const rightBoxX = M + leftBoxW + gapW;
+                const rightBoxW = CW - leftBoxW - gapW;
 
-                if (t.discountRub > 0) {
-                    drawCellBox(M, y, leftW, 44, '#fff1f2');
-                    drawCellBox(M + leftW, y, cols[5], 44, '#fff1f2');
-                    page.ctx.fillStyle = '#be123c';
-                    page.ctx.font = `700 21px ${FONT_FAMILY}`;
-                    page.ctx.textAlign = 'right';
-                    page.ctx.fillText('Скидка клиента:', M + leftW - 14, y + 22);
-                    page.ctx.fillText(`−${t.discountRub.toLocaleString('ru-RU')} ₽`, M + CW - 14, y + 22);
-                    y += 44;
-                }
+                y += 14;
+                ensureSpace(sumBoxH + 20);
 
-                drawCellBox(M, y, leftW, 56, '#ecfdf5');
-                drawCellBox(M + leftW, y, cols[5], 56, '#ecfdf5');
-                page.ctx.fillStyle = '#065f46';
-                page.ctx.font = `800 24px ${FONT_FAMILY}`;
-                page.ctx.textAlign = 'right';
-                page.ctx.fillText('ИТОГОВАЯ СТОИМОСТЬ К ОПЛАТЕ:', M + leftW - 14, y + 28);
-                page.ctx.fillText(`${t.finalClient.toLocaleString('ru-RU')} ₽`, M + CW - 14, y + 28);
-                y += 74;
-
-                // Примечание внизу
-                page.ctx.font = `400 19px ${FONT_FAMILY}`;
-                const noteText = '* Данный расчёт является предварительным (на согласование объёма работ и материалов). Итоговая сумма фиксируется по фактически выполненным работам и метражу трассы.';
-                const noteLines = wrapCanvasLines(page.ctx, noteText, CW - 32);
-                const noteH = noteLines.length * 26 + 24;
-                ensureSpace(noteH);
-                drawCellBox(M, y, CW, noteH, '#f8fafc', '#e2e8f0');
-                page.ctx.fillStyle = '#475569';
+                // Левый блок: Примечание
+                drawCellBox(M, y, leftBoxW, sumBoxH, '#f8fafc', '#cbd5e1');
+                page.ctx.fillStyle = '#0f172a';
+                page.ctx.font = `700 17px ${FONT_FAMILY}`;
                 page.ctx.textAlign = 'left';
+                page.ctx.fillText('ПРИМЕЧАНИЕ К РАСЧЁТУ', M + 18, y + 26);
+                page.ctx.font = `400 18px ${FONT_FAMILY}`;
+                page.ctx.fillStyle = '#475569';
+                const noteText = '* Данный расчёт является предварительным (на согласование объёма работ и материалов). Итоговая сумма фиксируется по фактически выполненным работам и метражу трассы.';
+                const noteLines = wrapCanvasLines(page.ctx, noteText, leftBoxW - 36);
                 noteLines.forEach((ln, li) => {
-                    page.ctx.fillText(ln, M + 16, y + 24 + li * 26);
+                    page.ctx.fillText(ln, M + 18, y + 58 + li * 25);
                 });
+
+                // Правый блок: Детализация и Итого
+                let sy = y;
+                const rightRows = [
+                    { label: 'Монтажные работы:', val: `${t.clientWork.toLocaleString('ru-RU')} ₽`, isDisc: false },
+                    { label: 'Расходные материалы:', val: `${t.clientMat.toLocaleString('ru-RU')} ₽`, isDisc: false }
+                ];
+                if (t.eqRetail > 0) rightRows.push({ label: 'Оборудование:', val: `${t.eqRetail.toLocaleString('ru-RU')} ₽`, isDisc: false });
+                if (t.discountRub > 0) rightRows.push({ label: 'Скидка клиента:', val: `−${t.discountRub.toLocaleString('ru-RU')} ₽`, isDisc: true });
+
+                rightRows.forEach(rr => {
+                    drawCellBox(rightBoxX, sy, rightBoxW, sumRowH, rr.isDisc ? '#fff1f2' : '#ffffff', '#cbd5e1');
+                    page.ctx.fillStyle = rr.isDisc ? '#be123c' : '#475569';
+                    page.ctx.font = `${rr.isDisc ? '700' : '500'} 20px ${FONT_FAMILY}`;
+                    page.ctx.textAlign = 'left';
+                    page.ctx.fillText(rr.label, rightBoxX + 16, sy + sumRowH / 2);
+                    page.ctx.fillStyle = rr.isDisc ? '#be123c' : '#0f172a';
+                    page.ctx.font = `700 20px ${FONT_FAMILY}`;
+                    page.ctx.textAlign = 'right';
+                    page.ctx.fillText(rr.val, rightBoxX + rightBoxW - 16, sy + sumRowH / 2);
+                    sy += sumRowH;
+                });
+
+                drawCellBox(rightBoxX, sy, rightBoxW, totalRowH, '#0f172a', '#0f172a');
+                page.ctx.fillStyle = '#ffffff';
+                page.ctx.font = `700 21px ${FONT_FAMILY}`;
+                page.ctx.textAlign = 'left';
+                page.ctx.fillText('ИТОГО К ОПЛАТЕ:', rightBoxX + 16, sy + totalRowH / 2);
+                page.ctx.fillStyle = '#6ee7b7';
+                page.ctx.font = `700 26px ${FONT_FAMILY}`;
+                page.ctx.textAlign = 'right';
+                page.ctx.fillText(`${t.finalClient.toLocaleString('ru-RU')} ₽`, rightBoxX + rightBoxW - 16, sy + totalRowH / 2);
+                y += sumBoxH;
             }
 
             pages.push(page);
