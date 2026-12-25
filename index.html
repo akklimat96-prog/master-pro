@@ -478,8 +478,14 @@
                                 <button onclick="applyStage1Preset()" class="bg-blue-600 hover:bg-blue-500 text-white text-xs sm:text-sm font-bold px-3.5 py-2.5 rounded-xl transition shadow-lg shadow-blue-600/20 flex items-center gap-1.5">
                                     🧱 1-й этап (Закладка)
                                 </button>
+                                <button onclick="applyChase5mPreset()" class="bg-sky-600 hover:bg-sky-500 text-white text-xs sm:text-sm font-bold px-3.5 py-2.5 rounded-xl transition shadow-lg shadow-sky-600/20 flex items-center gap-1.5" title="Новостройка: штроба 4 м, трасса 5 м и опрессовка азотом">
+                                    🏗️ Трасса в штробе 5 м
+                                </button>
                                 <button onclick="applyStage2Preset()" class="bg-purple-600 hover:bg-purple-500 text-white text-xs sm:text-sm font-bold px-3.5 py-2.5 rounded-xl transition shadow-lg shadow-purple-600/20 flex items-center gap-1.5">
                                     ✨ 2-й этап (Навеска)
+                                </button>
+                                <button onclick="applyDismantleAndMountPreset()" class="bg-amber-600 hover:bg-amber-500 text-white text-xs sm:text-sm font-bold px-3.5 py-2.5 rounded-xl transition shadow-lg shadow-amber-600/20 flex items-center gap-1.5" title="Демонтаж старого кондиционера + новый стандартный монтаж">
+                                    ♻️ Демонтаж + монтаж
                                 </button>
                                 <button onclick="toggleToSelectorPanel()" class="bg-cyan-500 hover:bg-cyan-400 text-slate-950 text-xs sm:text-sm font-extrabold px-4 py-2.5 rounded-xl transition shadow-lg shadow-cyan-500/20 flex items-center gap-1.5">
                                     🧼 ТО (Обслуживание)
@@ -554,6 +560,7 @@
                         <div class="relative flex-1 min-w-[200px]">
                             <input type="text" id="searchInput" oninput="renderAll()" placeholder="🔍 Быстрый поиск (труба, помпа, осмотр, VRF...)" class="pro-input w-full rounded-xl pl-3.5 pr-8 py-2 text-xs sm:text-sm font-medium placeholder-slate-400">
                         </div>
+                        <div id="matPriceDiffBadge" class="text-[11px] font-bold px-2.5 py-1.5 rounded-xl bg-slate-950 border border-slate-800 text-slate-300 whitespace-nowrap"></div>
                     </div>
 
                     <!-- Панель настройки прайса и эталона -->
@@ -707,6 +714,7 @@
                 <div class="hidden sm:flex px-4 py-3 bg-slate-950 border-b border-slate-800 items-center justify-between gap-2 shrink-0 flex-wrap">
                     <div class="flex flex-wrap gap-1.5">
                         <button onclick="switchPreviewMode('draft')" id="prevBtn_draft" class="px-3.5 py-1.5 rounded-xl text-xs font-bold bg-emerald-600 text-white transition">👁️ Смета клиенту</button>
+                        <button onclick="switchPreviewMode('act')" id="prevBtn_act" class="px-3.5 py-1.5 rounded-xl text-xs font-bold bg-slate-800 text-sky-300 hover:text-white transition">📝 Акт / Гарантия</button>
                         <button onclick="switchPreviewMode('pricelist')" id="prevBtn_pricelist" class="px-3.5 py-1.5 rounded-xl text-xs font-bold bg-slate-800 text-emerald-300 hover:text-white transition">📋 Прайс клиенту</button>
                         <button onclick="switchPreviewMode('warehouse')" id="prevBtn_warehouse" class="px-3.5 py-1.5 rounded-xl text-xs font-bold bg-slate-800 text-cyan-300 hover:text-white transition">📦 Заказ на склад</button>
                         <button onclick="switchPreviewMode('text')" id="prevBtn_text" class="px-3.5 py-1.5 rounded-xl text-xs font-bold bg-slate-800 text-slate-200 hover:text-white transition">💬 Текст (WhatsApp)</button>
@@ -729,6 +737,7 @@
                 <div class="sm:hidden fixed bottom-5 right-5 flex flex-col items-end gap-2.5 z-50">
                     <div id="mobileActionMenu" class="hidden flex-col gap-2 bg-slate-900/95 backdrop-blur p-3 rounded-2xl border border-slate-700 shadow-2xl w-56">
                         <button onclick="switchPreviewMode('draft')" class="text-xs bg-slate-800 text-white px-3.5 py-2.5 rounded-xl text-left font-semibold">📋 Смета клиенту</button>
+                        <button onclick="switchPreviewMode('act')" class="text-xs bg-slate-800 text-sky-300 px-3.5 py-2.5 rounded-xl text-left font-semibold">📝 Акт / Гарантия</button>
                         <button onclick="switchPreviewMode('pricelist')" class="text-xs bg-slate-800 text-emerald-300 px-3.5 py-2.5 rounded-xl text-left font-semibold">📋 Прайс клиенту</button>
                         <button onclick="switchPreviewMode('warehouse')" class="text-xs bg-slate-800 text-cyan-300 px-3.5 py-2.5 rounded-xl text-left font-semibold">📦 Заказ на склад</button>
                         <button onclick="switchPreviewMode('text')" class="text-xs bg-slate-800 text-white px-3.5 py-2.5 rounded-xl text-left font-semibold">💬 Текст для WhatsApp</button>
@@ -1728,7 +1737,8 @@
                                 </select>
                             </div>
                         </div>
-                        <div class="flex gap-2">
+                        <div class="flex flex-wrap gap-2">
+                            <button onclick="openActForHistoryObject('${obj.id}')" class="bg-sky-600 hover:bg-sky-500 text-white text-xs font-bold px-3 py-1.5 rounded-lg transition" title="Открыть Акт выполненных работ и гарантийный талон по этой смете">📝 Акт</button>
                             <button onclick="loadObjectFromHistory('${obj.id}')" class="bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold px-3.5 py-1.5 rounded-lg transition">Загрузить</button>
                             <button onclick="deleteObjectFromHistory('${obj.id}')" class="bg-slate-800 hover:bg-rose-950 text-rose-300 text-xs px-2.5 py-1.5 rounded-lg transition">🗑</button>
                         </div>
@@ -1738,8 +1748,8 @@
             }).join('');
         }
 
-        function loadObjectFromHistory(id) {
-            const obj = savedObjects.find(o => o.id === id); if (!obj) return;
+        function loadObjectFromHistory(id, silent = false) {
+            const obj = savedObjects.find(o => o.id === id); if (!obj) return false;
             document.getElementById('objAddress').value = obj.address || '';
             document.getElementById('objClient').value = obj.client || '';
             const phoneEl = document.getElementById('objPhone');
@@ -1760,7 +1770,18 @@
                 });
             }
             units = (obj.units && obj.units.length) ? JSON.parse(JSON.stringify(obj.units)) : [createDefaultUnit(1)];
-            activeUnitIndex = 0; syncActiveUnitToUI(); saveState(); renderAll(); toggleHistoryModal(); showToast(`Загружен: ${obj.address}`);
+            activeUnitIndex = 0; syncActiveUnitToUI(); saveState(); renderAll();
+            if (!silent) {
+                toggleHistoryModal();
+                showToast(`Загружен: ${obj.address}`);
+            }
+            return true;
+        }
+
+        function openActForHistoryObject(id) {
+            if (!loadObjectFromHistory(id, true)) return;
+            toggleHistoryModal();
+            openPreviewModal('act');
         }
 
         async function deleteObjectFromHistory(id) {
@@ -2067,6 +2088,45 @@
             showToast('Заполнен 2-й этап (Навеска и пусконаладка)!');
         }
 
+        function applyChase5mPreset() {
+            const len = 5;
+            document.getElementById('presetLength').value = len;
+            const unitMult = parseFloat(document.getElementById('modelMultiplier').value) || 1.0;
+            const pipesCode = document.getElementById('pipeSpecSelect').value || '1/4_3/8';
+            const wallId = document.getElementById('presetWall').value;
+            items.forEach(i => i.qty = 0);
+            const setQ = (id, q) => { const it = items.find(x => x.id === id); if (it) it.qty = q; };
+
+            setQ('w_out_unit', 1);
+            setQ('w_route', len);
+            setQ('w_press_n2', 1);
+            if (wallId !== 'none') setQ(wallId, 1);
+            if (wallId === 'w_hole_concrete') setQ('w_chase_concrete', 4);
+            else if (wallId === 'w_hole_block') setQ('w_chase_block', 4);
+            else setQ('w_chase_brick', 4);
+
+            applyPipeSpecQuantities(pipesCode, len, unitMult, setQ);
+
+            setQ('m_cab_5_15', 5.5);
+            setQ('m_drain_16', 5);
+            setQ('m_dowel_6_40', 10);
+            setQ('m_dowel_10_120', 4);
+            setQ('m_bolt', 4);
+            setQ('m_tape', 1);
+
+            document.getElementById('objStatus').value = 'stage1';
+            saveState(); renderAll();
+            showToast('🏗️ Заполнен пресет: Трасса в штробе 5 м + опрессовка!');
+        }
+
+        function applyDismantleAndMountPreset() {
+            applyPreset(false);
+            const d = items.find(x => x.id === 'w_dismantle_ac');
+            if (d) d.qty = 1;
+            saveState(); renderAll();
+            showToast('♻️ Заполнен пресет: Демонтаж + новый монтаж!');
+        }
+
         function toggleToSelectorPanel() {
             const p = document.getElementById('toSelectorPanel');
             p.classList.toggle('hidden');
@@ -2149,18 +2209,43 @@
                     ? `<span class="text-[10px] text-emerald-300/70 font-normal ml-1">(+${clientMarkupPct}%)</span>`
                     : '';
 
+                const defItem = DEFAULT_ITEMS.find(d => d.id === item.id);
+                const zakupDiff = (item.cat === 'mat' && defItem) ? Math.round((item.zakup - defItem.zakup) * 100) / 100 : 0;
+                const retailDiff = (item.cat === 'mat' && defItem) ? Math.round((item.retail - defItem.retail) * 100) / 100 : 0;
+                const zakupDiffHtml = zakupDiff !== 0
+                    ? `<div class="text-[10px] font-bold ${zakupDiff > 0 ? 'text-amber-400' : 'text-cyan-400'}" title="Базовая цена закупа: ${defItem.zakup} ₽">${zakupDiff > 0 ? '📈 +' + zakupDiff : '📉 ' + zakupDiff} ₽</div>`
+                    : '';
+                const retailDiffHtml = retailDiff !== 0
+                    ? `<div class="text-[10px] font-semibold ${retailDiff > 0 ? 'text-amber-300/90' : 'text-cyan-300/90'}" title="Базовая розница: ${defItem.retail} ₽">Δ ${retailDiff > 0 ? '+' + retailDiff : retailDiff} ₽</div>`
+                    : '';
+
                 // 5 КОЛОНОК (БЕЗ СТОЛБИКА «РАСХОДКА»)
                 html += `<tr class="${item.qty > 0 ? 'bg-emerald-950/35 border-l-4 border-l-emerald-500' : 'hover:bg-slate-800/50'} transition">
                     <td class="py-3 px-3.5 font-semibold ${item.qty > 0 ? 'text-white' : 'text-slate-100'}">
                         ${editControls}<span class="mr-1">${icon}</span>${badgeTag}${item.name} <span class="text-xs text-slate-400 font-normal">(${item.unit})</span>${delBtn}
                     </td>
-                    <td class="py-3 px-2.5 text-right text-slate-300 font-medium whitespace-nowrap">${isEditMode ? `<input type="number" step="any" value="${item.zakup}" oninput="updatePrice('${item.id}','zakup',this.value)" class="w-16 bg-slate-950 border border-amber-500/60 rounded px-1.5 py-1 text-right text-xs text-white font-bold focus:outline-none">` : `${item.zakup} ₽`}</td>
-                    <td class="py-3 px-2.5 text-right font-bold text-emerald-400 whitespace-nowrap">${isEditMode ? `<input id="ret_inp_${item.id}" type="number" step="any" value="${item.retail}" oninput="updatePrice('${item.id}','retail',this.value)" class="w-20 bg-slate-950 border border-emerald-500 rounded px-1.5 py-1 text-right text-xs text-emerald-300 font-bold focus:outline-none">` : `${unitPrice} ₽${clientMarkupBadge}`}</td>
+                    <td class="py-3 px-2.5 text-right text-slate-300 font-medium whitespace-nowrap">${isEditMode ? `<input type="number" step="any" value="${item.zakup}" oninput="updatePrice('${item.id}','zakup',this.value)" class="w-16 bg-slate-950 border border-amber-500/60 rounded px-1.5 py-1 text-right text-xs text-white font-bold focus:outline-none">` : `${item.zakup} ₽`}${zakupDiffHtml}</td>
+                    <td class="py-3 px-2.5 text-right font-bold text-emerald-400 whitespace-nowrap">${isEditMode ? `<input id="ret_inp_${item.id}" type="number" step="any" value="${item.retail}" oninput="updatePrice('${item.id}','retail',this.value)" class="w-20 bg-slate-950 border border-emerald-500 rounded px-1.5 py-1 text-right text-xs text-emerald-300 font-bold focus:outline-none">` : `${unitPrice} ₽${clientMarkupBadge}`}${retailDiffHtml}</td>
                     <td class="py-3 px-3"><div class="flex items-center justify-center gap-1"><button type="button" onclick="changeQty('${item.id}', -0.5)" class="w-7 h-7 rounded-lg bg-slate-800 hover:bg-slate-700 text-white font-bold text-sm border border-slate-700">−</button><input type="number" step="0.5" min="0" value="${item.qty}" oninput="updateQty('${item.id}', this.value)" class="w-14 bg-slate-950 border ${item.qty > 0 ? 'border-emerald-500 text-emerald-300 font-extrabold' : 'border-slate-700 text-slate-200'} rounded-lg py-1 text-center text-xs focus:outline-none"><button type="button" onclick="changeQty('${item.id}', 0.5)" class="w-7 h-7 rounded-lg bg-slate-800 hover:bg-slate-700 text-emerald-400 font-bold text-sm border border-slate-700">+</button></div></td>
                     <td class="py-3 px-3.5 text-right font-extrabold whitespace-nowrap ${item.qty > 0 ? 'text-white' : 'text-slate-400'}" id="sum_${item.id}">${rowClientSum.toLocaleString('ru-RU')} ₽</td>
                 </tr>`;
             });
             tbody.innerHTML = html || `<tr><td colspan="5" class="py-8 text-center text-slate-400">Ничего не найдено</td></tr>`;
+            const changedMatCount = items.filter(it => {
+                if (it.cat !== 'mat') return false;
+                const d = DEFAULT_ITEMS.find(x => x.id === it.id);
+                return d && (Math.round(it.zakup * 100) !== Math.round(d.zakup * 100) || Math.round(it.retail * 100) !== Math.round(d.retail * 100));
+            }).length;
+            const diffBadge = document.getElementById('matPriceDiffBadge');
+            if (diffBadge) {
+                if (changedMatCount > 0) {
+                    diffBadge.className = 'text-[11px] font-bold px-2.5 py-1.5 rounded-xl bg-amber-500/15 border border-amber-500/40 text-amber-300 whitespace-nowrap';
+                    diffBadge.innerText = `📈 Изменено цен мат.: ${changedMatCount}`;
+                } else {
+                    diffBadge.className = 'text-[11px] font-semibold px-2.5 py-1.5 rounded-xl bg-slate-950 border border-slate-800 text-slate-400 whitespace-nowrap';
+                    diffBadge.innerText = '✅ Цены мат.: по базе';
+                }
+            }
             calculateTotals();
         }
 
@@ -2352,12 +2437,12 @@
             const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="320" height="320" viewBox="0 0 320 320" fill="none">
                 <defs>
                     <linearGradient id="wm_grad_cyan" x1="0" y1="0" x2="1" y2="1">
-                        <stop offset="0%" stop-color="#0284c7" stop-opacity="0.14"/>
-                        <stop offset="100%" stop-color="#0369a1" stop-opacity="0.08"/>
+                        <stop offset="0%" stop-color="#0284c7" stop-opacity="0.24"/>
+                        <stop offset="100%" stop-color="#0369a1" stop-opacity="0.16"/>
                     </linearGradient>
                     <linearGradient id="wm_grad_emerald" x1="0" y1="0" x2="1" y2="1">
-                        <stop offset="0%" stop-color="#059669" stop-opacity="0.13"/>
-                        <stop offset="100%" stop-color="#047857" stop-opacity="0.07"/>
+                        <stop offset="0%" stop-color="#059669" stop-opacity="0.22"/>
+                        <stop offset="100%" stop-color="#047857" stop-opacity="0.15"/>
                     </linearGradient>
                 </defs>
                 <!-- Верхняя левая группа: Снежинка + лучи -->
@@ -2370,17 +2455,17 @@
                 <g stroke="url(#wm_grad_cyan)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                     <rect x="180" y="34" width="96" height="34" rx="8" fill="none"/>
                     <line x1="192" y1="56" x2="264" y2="56" stroke-width="1.6"/>
-                    <circle cx="260" cy="44" r="2.4" fill="#0284c7" fill-opacity="0.2"/>
+                    <circle cx="260" cy="44" r="2.4" fill="#0284c7" fill-opacity="0.35"/>
                     <path d="M198 74c0 6-5 6-5 13M220 74c0 6-5 6-5 13M242 74c0 6-5 6-5 13" stroke-width="1.8"/>
-                    <text x="202" y="48" font-family="Arial, sans-serif" font-size="9" font-weight="bold" fill="#0284c7" fill-opacity="0.16" stroke="none">18°C</text>
+                    <text x="202" y="48" font-family="Arial, sans-serif" font-size="9" font-weight="bold" fill="#0284c7" fill-opacity="0.28" stroke="none">18°C</text>
                 </g>
                 <!-- Нижняя левая сплит-система с жалюзи -->
                 <g stroke="url(#wm_grad_emerald)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                     <rect x="36" y="196" width="96" height="34" rx="8" fill="none"/>
                     <line x1="48" y1="218" x2="120" y2="218" stroke-width="1.6"/>
-                    <circle cx="116" cy="206" r="2.4" fill="#059669" fill-opacity="0.2"/>
+                    <circle cx="116" cy="206" r="2.4" fill="#059669" fill-opacity="0.35"/>
                     <path d="M54 236c0 6-5 6-5 13M76 236c0 6-5 6-5 13M98 236c0 6-5 6-5 13" stroke-width="1.8"/>
-                    <text x="58" y="210" font-family="Arial, sans-serif" font-size="9" font-weight="bold" fill="#059669" fill-opacity="0.16" stroke="none">COOL</text>
+                    <text x="58" y="210" font-family="Arial, sans-serif" font-size="9" font-weight="bold" fill="#059669" fill-opacity="0.28" stroke="none">COOL</text>
                 </g>
                 <!-- Нижняя правая изумрудная снежинка с кристаллами -->
                 <g stroke="url(#wm_grad_emerald)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
@@ -2390,7 +2475,7 @@
                 </g>
                 <!-- Диагональная лёгкая печать качества по центру: MASTER PRO • HVAC -->
                 <g transform="rotate(-25 160 160)" stroke="none">
-                    <text x="160" y="166" text-anchor="middle" font-family="'Segoe UI', Arial, sans-serif" font-size="14" font-weight="700" letter-spacing="4" fill="#0f172a" fill-opacity="0.045">MASTER PRO • КЛИМАТ</text>
+                    <text x="160" y="166" text-anchor="middle" font-family="'Segoe UI', Arial, sans-serif" font-size="14" font-weight="700" letter-spacing="4" fill="#0f172a" fill-opacity="0.09">MASTER PRO • КЛИМАТ</text>
                 </g>
             </svg>`;
             return `url("data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}")`;
@@ -2420,9 +2505,9 @@
                             <div style="font-size:11.5px; color:#475569; margin-top:3px;">${subtitle}</div>
                         </td>
                         <td style="text-align:right; vertical-align:middle; white-space:nowrap; border-left:1px solid #e2e8f0; padding-left:14px;">
-                            <div style="font-size:10px; font-weight:700; text-transform:uppercase; color:#0284c7; letter-spacing:0.05em;">${badgeText}</div>
-                            <div style="font-size:12px; font-weight:700; color:#0f172a; margin-top:2px;">от ${today}</div>
-                            <div style="font-size:10px; color:#64748b; margin-top:1px;">Действительно 14 дней</div>
+                            ${badgeText ? `<div style="font-size:10px; font-weight:700; text-transform:uppercase; color:#0284c7; letter-spacing:0.05em;">${badgeText}</div>` : ''}
+                            <div style="font-size:12px; font-weight:700; color:#0f172a;${badgeText ? ' margin-top:2px;' : ''}">от ${today}</div>
+                            <div style="font-size:10px; color:#64748b; margin-top:2px;">Действительно 14 дней</div>
                         </td>
                     </tr>
                 </table>
@@ -2436,7 +2521,7 @@
             const phone = document.getElementById('objPhone').value.trim();
             const today = new Date().toLocaleDateString('ru-RU');
 
-            const headerHtml = buildDocThemeHeaderHtml('ПРИМЕРНЫЙ РАСЧЁТ СТОИМОСТИ', 'Предварительная смета работ и материалов', today, 'КОММЕРЧЕСКАЯ СМЕТА');
+            const headerHtml = buildDocThemeHeaderHtml('ПРИМЕРНЫЙ РАСЧЁТ СТОИМОСТИ', 'Предварительная смета работ и материалов', today, '');
             const orgHtml = buildOrgHtmlBlock();
 
             const metaHtml = (address || client || phone) ? `
@@ -2506,7 +2591,7 @@
                 ${headerHtml}
                 ${orgHtml}
                 ${metaHtml}
-                <table style="width:100%; border-collapse:collapse; border:1px solid #cbd5e1; margin-bottom:14px; background:rgba(255,255,255,0.94);">
+                <table style="width:100%; border-collapse:collapse; border:1px solid #cbd5e1; margin-bottom:14px; background:rgba(255,255,255,0.82);">
                     <thead>
                         <tr style="background-color:#0f172a; color:#ffffff;">
                             <th style="border:1px solid #0f172a; padding:8px 6px; text-align:center; width:30px; font-weight:600;">№</th>
@@ -2525,6 +2610,149 @@
                     <span>Сформировано ${today}</span>
                 </div>
             </div>`;
+        }
+
+        let actWarrantyMonths = 12;
+
+        function setActWarrantyMonths(months) {
+            actWarrantyMonths = parseInt(months, 10) || 12;
+            const modal = document.getElementById('previewModal');
+            if (modal && !modal.classList.contains('hidden') && currentPreviewMode === 'act') {
+                switchPreviewMode('act');
+            }
+        }
+
+        function generateActHtml() {
+            const t = computeCurrentTotals();
+            const address = document.getElementById('objAddress').value.trim();
+            const client = document.getElementById('objClient').value.trim();
+            const phone = document.getElementById('objPhone').value.trim();
+            const today = new Date().toLocaleDateString('ru-RU');
+            const actNum = 'А-' + today.replace(/\./g, '').slice(0, 4) + '-' + String(Math.floor(100 + (t.finalClient % 899)));
+            const useIp = isOrgDetailsIncluded();
+
+            const headerHtml = buildDocThemeHeaderHtml(
+                `АКТ ВЫПОЛНЕННЫХ РАБОТ № ${actNum}`,
+                'Приёмка-передача монтажных работ и гарантийный талон',
+                today,
+                ''
+            );
+
+            const executorHtml = useIp ? `
+            <table style="width:100%; border-collapse:collapse; background:#f8fafc; border:1px solid #cbd5e1; border-left:4px solid #0f172a; margin-bottom:12px; font-size:11.5px; line-height:1.45;">
+                <tr>
+                    <td style="padding:8px 12px; width:55%; vertical-align:top; border-right:1px solid #e2e8f0;">
+                        <div style="font-size:10px; font-weight:700; text-transform:uppercase; color:#64748b; margin-bottom:3px;">Исполнитель (ИП)</div>
+                        <div style="font-weight:700; color:#0f172a;">${ORG_DETAILS.fullName}</div>
+                        <div style="color:#334155;">ИНН: ${ORG_DETAILS.inn} • ОГРНИП: ${ORG_DETAILS.ogrnip}</div>
+                        <div style="color:#334155;">Адрес: ${ORG_DETAILS.address}</div>
+                    </td>
+                    <td style="padding:8px 12px; width:45%; vertical-align:top;">
+                        <div style="font-size:10px; font-weight:700; text-transform:uppercase; color:#64748b; margin-bottom:3px;">Реквизиты и связь</div>
+                        <div style="color:#334155;">Банк: <b>${ORG_DETAILS.bank}</b> • БИК: ${ORG_DETAILS.bik}</div>
+                        <div style="color:#334155;">Р/с: ${ORG_DETAILS.rs}</div>
+                        <div style="color:#0f172a; font-weight:600;">Тел.: ${ORG_DETAILS.phone} • ${ORG_DETAILS.email}</div>
+                    </td>
+                </tr>
+            </table>` : `
+            <table style="width:100%; border-collapse:collapse; background:#f8fafc; border:1px solid #cbd5e1; border-left:4px solid #0f172a; margin-bottom:12px; font-size:11.5px; line-height:1.45;">
+                <tr>
+                    <td style="padding:8px 12px;">
+                        <div style="font-size:10px; font-weight:700; text-transform:uppercase; color:#64748b; margin-bottom:2px;">Исполнитель (частный мастер / физ. лицо)</div>
+                        <div style="font-weight:700; color:#0f172a;">Крюков Алексей Сергеевич <span style="font-weight:500; color:#475569;">• Контактный телефон: ${ORG_DETAILS.phone}</span></div>
+                    </td>
+                </tr>
+            </table>`;
+
+            const metaHtml = `
+            <table style="width:100%; border-collapse:collapse; background:#f8fafc; border:1px solid #cbd5e1; border-left:4px solid #0284c7; margin-bottom:12px; font-size:12px;">
+                <tr>
+                    <td style="padding:8px 12px; width:38%; vertical-align:top; border-right:1px solid #e2e8f0;"><span style="color:#64748b; display:block; font-size:10px; font-weight:700; text-transform:uppercase;">Объект монтажа</span><strong style="color:#0f172a;">${address || '—'}</strong></td>
+                    <td style="padding:8px 12px; width:32%; vertical-align:top; border-right:1px solid #e2e8f0;"><span style="color:#64748b; display:block; font-size:10px; font-weight:700; text-transform:uppercase;">Заказчик</span><strong style="color:#0f172a;">${client || '—'}</strong></td>
+                    <td style="padding:8px 12px; width:30%; vertical-align:top;"><span style="color:#64748b; display:block; font-size:10px; font-weight:700; text-transform:uppercase;">Телефон заказчика</span><strong style="color:#0f172a; white-space:nowrap;">${phone || '—'}</strong></td>
+                </tr>
+            </table>`;
+
+            let rowsHtml = '';
+            let idx = 1;
+            units.forEach((u, uIdx) => {
+                const ut = computeUnitTotals(u);
+                if (units.length > 1) {
+                    rowsHtml += `<tr style="background:#eef2f7; color:#0f172a; font-weight:700;"><td colspan="5" style="border:1px solid #cbd5e1; border-left:4px solid #0284c7; padding:6px 10px;">Система ${uIdx + 1}: ${u.title}</td><td style="border:1px solid #cbd5e1; padding:6px 10px; text-align:right; white-space:nowrap;">${ut.totalClient.toLocaleString('ru-RU')} ₽</td></tr>`;
+                }
+                if (u.eqName || ut.eqRetail > 0) {
+                    rowsHtml += `<tr style="background:#ffffff;"><td style="border:1px solid #cbd5e1; padding:5px 6px; text-align:center; color:#64748b;">${idx++}</td><td style="border:1px solid #cbd5e1; padding:5px 10px; font-weight:600; color:#0f172a;">${u.eqName || 'Климатическое оборудование'}</td><td style="border:1px solid #cbd5e1; padding:5px 6px; text-align:center; color:#475569;">компл</td><td style="border:1px solid #cbd5e1; padding:5px 6px; text-align:center;">1</td><td style="border:1px solid #cbd5e1; padding:5px 10px; text-align:right; white-space:nowrap;">${ut.eqRetail.toLocaleString('ru-RU')}</td><td style="border:1px solid #cbd5e1; padding:5px 10px; text-align:right; font-weight:600; white-space:nowrap;">${ut.eqRetail.toLocaleString('ru-RU')}</td></tr>`;
+                }
+                items.forEach(item => {
+                    const q = (u.quantities && u.quantities[item.id]) ? u.quantities[item.id] : 0; if (q <= 0) return;
+                    const unitPrice = getItemEffectiveUnitPrice(item, ut.mult, ut.pipeSpec);
+                    const rowSum = round10(unitPrice * q);
+                    rowsHtml += `<tr style="background:${idx % 2 === 0 ? '#f8fafc' : '#ffffff'};"><td style="border:1px solid #cbd5e1; padding:5px 6px; text-align:center; color:#64748b;">${idx++}</td><td style="border:1px solid #cbd5e1; padding:5px 10px; color:#1e293b;">${item.name}</td><td style="border:1px solid #cbd5e1; padding:5px 6px; text-align:center; color:#475569;">${item.unit}</td><td style="border:1px solid #cbd5e1; padding:5px 6px; text-align:center;">${q}</td><td style="border:1px solid #cbd5e1; padding:5px 10px; text-align:right; white-space:nowrap;">${unitPrice.toLocaleString('ru-RU')}</td><td style="border:1px solid #cbd5e1; padding:5px 10px; text-align:right; font-weight:600; color:#0f172a; white-space:nowrap;">${rowSum.toLocaleString('ru-RU')}</td></tr>`;
+                });
+            });
+
+            if (t.discountRub > 0) {
+                rowsHtml += `<tr style="background:#fff1f2; color:#be123c; font-weight:700;"><td colspan="5" style="border:1px solid #cbd5e1; padding:6px 10px; text-align:right;">Скидка:</td><td style="border:1px solid #cbd5e1; padding:6px 10px; text-align:right; white-space:nowrap;">−${t.discountRub.toLocaleString('ru-RU')} ₽</td></tr>`;
+            }
+            rowsHtml += `<tr style="background:#0f172a; color:#ffffff; font-weight:700;"><td colspan="5" style="border:1px solid #0f172a; padding:8px 10px; text-align:right; text-transform:uppercase;">Всего к оплате по акту:</td><td style="border:1px solid #0f172a; padding:8px 10px; text-align:right; font-size:14px; color:#6ee7b7; white-space:nowrap;">${t.finalClient.toLocaleString('ru-RU')} ₽</td></tr>`;
+
+            return `<div style="font-family:'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif; font-variant-numeric:tabular-nums; font-size:11.5px; line-height:1.4; color:#0f172a; background-color:#ffffff; background-image:${getHvacWatermarkBgUrl()}; background-repeat:repeat; background-size:260px 260px; border:1px solid #cbd5e1; border-radius:4px; padding:18px 20px;">
+                ${headerHtml}
+                ${executorHtml}
+                ${metaHtml}
+                <table style="width:100%; border-collapse:collapse; border:1px solid #cbd5e1; margin-bottom:12px; background:rgba(255,255,255,0.85);">
+                    <thead>
+                        <tr style="background:#0f172a; color:#ffffff;">
+                            <th style="border:1px solid #0f172a; padding:7px 6px; text-align:center; width:30px; font-weight:600;">№</th>
+                            <th style="border:1px solid #0f172a; padding:7px 10px; text-align:left; font-weight:600;">Выполненные работы и материалы</th>
+                            <th style="border:1px solid #0f172a; padding:7px 6px; text-align:center; width:46px; font-weight:600;">Ед.</th>
+                            <th style="border:1px solid #0f172a; padding:7px 6px; text-align:center; width:56px; font-weight:600;">Кол-во</th>
+                            <th style="border:1px solid #0f172a; padding:7px 10px; text-align:right; width:86px; font-weight:600;">Цена, ₽</th>
+                            <th style="border:1px solid #0f172a; padding:7px 10px; text-align:right; width:96px; font-weight:600;">Сумма, ₽</th>
+                        </tr>
+                    </thead>
+                    <tbody>${rowsHtml}</tbody>
+                </table>
+
+                <div style="background:#ecfdf5; border:1px solid #6ee7b7; border-left:4px solid #059669; border-radius:4px; padding:10px 12px; margin-bottom:14px; page-break-inside:avoid;">
+                    <div style="font-weight:700; color:#065f46; text-transform:uppercase; font-size:11px; margin-bottom:4px;">ГАРАНТИЙНЫЙ ТАЛОН НА МОНТАЖНЫЕ РАБОТЫ</div>
+                    <div style="color:#0f172a; font-size:11.5px; line-height:1.45;">
+                        • <b>Дата монтажа и запуска:</b> ${today} &nbsp;&nbsp;|&nbsp;&nbsp; <b>Гарантийный срок:</b> ${actWarrantyMonths} мес.<br>
+                        • Работы выполнены в полном объёме. Климатическое оборудование проверено во всех рабочих режимах в присутствии Заказчика. Претензий к качеству, герметичности и внешнему виду Заказчик не имеет.
+                    </div>
+                </div>
+
+                <table style="width:100%; border-collapse:collapse; margin-top:14px; font-size:12px; page-break-inside:avoid;">
+                    <tr>
+                        <td style="width:50%; padding:10px 14px 4px 0; vertical-align:bottom;">
+                            <div style="font-size:10px; font-weight:700; text-transform:uppercase; color:#64748b; margin-bottom:16px;">Исполнитель (${useIp ? ORG_DETAILS.shortName : 'физ. лицо'})</div>
+                            <div style="border-bottom:1px solid #0f172a; padding-bottom:3px; color:#0f172a;">____________________ / Крюков А.С.</div>
+                        </td>
+                        <td style="width:50%; padding:10px 0 4px 14px; vertical-align:bottom;">
+                            <div style="font-size:10px; font-weight:700; text-transform:uppercase; color:#64748b; margin-bottom:16px;">Заказчик (работы принял, гарантию получил)</div>
+                            <div style="border-bottom:1px solid #0f172a; padding-bottom:3px; color:#0f172a;">____________________ / ${client || '________________'}</div>
+                        </td>
+                    </tr>
+                </table>
+            </div>`;
+        }
+
+        function buildActText() {
+            const t = computeCurrentTotals();
+            const today = new Date().toLocaleDateString('ru-RU');
+            const addr = document.getElementById('objAddress').value.trim();
+            const cl = document.getElementById('objClient').value.trim();
+            const ph = document.getElementById('objPhone').value.trim();
+            const useIp = isOrgDetailsIncluded();
+            let txt = `📝 АКТ ВЫПОЛНЕННЫХ РАБОТ И ГАРАНТИЯ (${today})\n`;
+            txt += useIp ? `Исполнитель: ${ORG_DETAILS.shortName} (ИНН ${ORG_DETAILS.inn})\n` : `Исполнитель: Крюков Алексей Сергеевич (физ. лицо)\n`;
+            if (addr) txt += `📍 Объект: ${addr}\n`;
+            if (cl) txt += `👤 Заказчик: ${cl}\n`;
+            if (ph) txt += `📞 Тел.: ${ph}\n`;
+            txt += `\n💰 ИТОГО ПО АКТУ: ${t.finalClient.toLocaleString('ru-RU')} ₽\n`;
+            txt += `🛡 Гарантия на монтажные работы: ${actWarrantyMonths} мес. с ${today}.\n`;
+            txt += `Тел. мастера: ${ORG_DETAILS.phone}`;
+            return txt;
         }
 
         function generateClientPriceListHtml() {
@@ -2770,25 +2998,25 @@
             ctx.restore();
 
             // Водяные знаки по краям страницы (комбинация снежинок и сплит-систем)
-            drawSnowflakeCanvas(ctx, 130, 140, 64, '#0284c7', 0.08, 3.2);
-            drawSnowflakeCanvas(ctx, W - 130, 145, 58, '#059669', 0.08, 3.2);
-            drawAcUnitCanvas(ctx, W - 270, H - 185, 175, 62, '#0284c7', 0.085, 3.5, true);
-            drawSnowflakeCanvas(ctx, 135, H - 155, 62, '#059669', 0.08, 3.2);
+            drawSnowflakeCanvas(ctx, 130, 140, 64, '#0284c7', 0.16, 3.2);
+            drawSnowflakeCanvas(ctx, W - 130, 145, 58, '#059669', 0.16, 3.2);
+            drawAcUnitCanvas(ctx, W - 270, H - 185, 175, 62, '#0284c7', 0.17, 3.5, true);
+            drawSnowflakeCanvas(ctx, 135, H - 155, 62, '#059669', 0.16, 3.2);
 
             // Симметричные промежуточные водяные знаки по бокам
-            drawSnowflakeCanvas(ctx, 75, H / 2, 44, '#0284c7', 0.05, 2.5);
-            drawAcUnitCanvas(ctx, W - 180, H / 2 - 25, 120, 44, '#059669', 0.05, 2.5, true);
+            drawSnowflakeCanvas(ctx, 75, H / 2, 44, '#0284c7', 0.11, 2.5);
+            drawAcUnitCanvas(ctx, W - 180, H / 2 - 25, 120, 44, '#059669', 0.11, 2.5, true);
 
-            // Крупный центральный климатический водяной герб (лёгкий фоновый слой под таблицами)
-            drawSnowflakeCanvas(ctx, W / 2, H / 2 - 80, 260, '#0284c7', 0.052, 6.5);
-            drawAcUnitCanvas(ctx, W / 2 - 160, H / 2 + 200, 320, 108, '#059669', 0.048, 5.5, true);
+            // Крупный центральный климатический водяной герб (фоновый слой под таблицами)
+            drawSnowflakeCanvas(ctx, W / 2, H / 2 - 80, 260, '#0284c7', 0.11, 6.5);
+            drawAcUnitCanvas(ctx, W / 2 - 160, H / 2 + 200, 320, 108, '#059669', 0.10, 5.5, true);
 
             // Полупрозрачная диагональная защитная надпись по центру страницы
             ctx.save();
             ctx.translate(W / 2, H / 2 + 60);
             ctx.rotate(-Math.PI / 6);
             ctx.fillStyle = '#0f172a';
-            ctx.globalAlpha = 0.028;
+            ctx.globalAlpha = 0.065;
             ctx.font = '700 60px "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif';
             ctx.textAlign = 'center';
             ctx.textBaseline = 'middle';
@@ -2833,7 +3061,7 @@
             function drawCellBox(x, top, w, h, fill, stroke = '#cbd5e1') {
                 const ctx = page.ctx;
                 if (fill) {
-                    const effectiveFill = fill === '#ffffff' ? 'rgba(255,255,255,0.88)' : (fill === '#f8fafc' ? 'rgba(248,250,252,0.90)' : fill);
+                    const effectiveFill = fill === '#ffffff' ? 'rgba(255,255,255,0.78)' : (fill === '#f8fafc' ? 'rgba(248,250,252,0.82)' : fill);
                     ctx.fillStyle = effectiveFill;
                     ctx.fillRect(x, top, w, h);
                 }
@@ -2886,18 +3114,28 @@
                 ctx.lineTo(rx, y + bh - 16);
                 ctx.stroke();
 
-                ctx.fillStyle = '#0284c7';
-                ctx.font = `700 16px ${FONT_FAMILY}`;
                 ctx.textAlign = 'right';
-                ctx.fillText(badgeText, M + CW - 22, y + 36);
+                if (badgeText) {
+                    ctx.fillStyle = '#0284c7';
+                    ctx.font = `700 16px ${FONT_FAMILY}`;
+                    ctx.fillText(badgeText, M + CW - 22, y + 36);
 
-                ctx.fillStyle = '#0f172a';
-                ctx.font = `700 21px ${FONT_FAMILY}`;
-                ctx.fillText(`от ${today}`, M + CW - 22, y + 66);
+                    ctx.fillStyle = '#0f172a';
+                    ctx.font = `700 21px ${FONT_FAMILY}`;
+                    ctx.fillText(`от ${today}`, M + CW - 22, y + 66);
 
-                ctx.fillStyle = '#64748b';
-                ctx.font = `400 16px ${FONT_FAMILY}`;
-                ctx.fillText('Действительно 14 дней', M + CW - 22, y + 92);
+                    ctx.fillStyle = '#64748b';
+                    ctx.font = `400 16px ${FONT_FAMILY}`;
+                    ctx.fillText('Действительно 14 дней', M + CW - 22, y + 92);
+                } else {
+                    ctx.fillStyle = '#0f172a';
+                    ctx.font = `700 21px ${FONT_FAMILY}`;
+                    ctx.fillText(`от ${today}`, M + CW - 22, y + 48);
+
+                    ctx.fillStyle = '#64748b';
+                    ctx.font = `400 16px ${FONT_FAMILY}`;
+                    ctx.fillText('Действительно 14 дней', M + CW - 22, y + 78);
+                }
 
                 y += bh + 18;
             }
@@ -3070,6 +3308,170 @@
                 items.filter(it => it.cat === 'work' && !it.isTo && it.id !== 'w_in_unit' && it.id !== 'w_out_unit' && it.id !== 'w_route').forEach(it => {
                     drawPriceRow(it.name, it.unit, `${round10(it.retail).toLocaleString('ru-RU')} ₽`, false, rIdx++);
                 });
+            } else if (docType === 'act') {
+                const t = computeCurrentTotals();
+                const address = document.getElementById('objAddress').value.trim();
+                const client = document.getElementById('objClient').value.trim();
+                const phone = document.getElementById('objPhone').value.trim();
+                const actNum = 'А-' + today.replace(/\./g, '').slice(0, 4) + '-' + String(Math.floor(100 + (t.finalClient % 899)));
+                const useIp = isOrgDetailsIncluded();
+
+                drawHvacBannerHeader(`АКТ ВЫПОЛНЕННЫХ РАБОТ № ${actNum}`, 'Приёмка-передача монтажных работ и гарантийный талон', '');
+                if (useIp) {
+                    drawOrgCanvasBlock();
+                } else {
+                    const exH = 66;
+                    drawCellBox(M, y, CW, exH, '#f8fafc');
+                    page.ctx.fillStyle = '#0f172a';
+                    page.ctx.fillRect(M, y, 6, exH);
+                    page.ctx.fillStyle = '#64748b';
+                    page.ctx.font = `700 16px ${FONT_FAMILY}`;
+                    page.ctx.textAlign = 'left';
+                    page.ctx.fillText('ИСПОЛНИТЕЛЬ (ЧАСТНЫЙ МАСТЕР / ФИЗ. ЛИЦО):', M + 18, y + 22);
+                    page.ctx.fillStyle = '#0f172a';
+                    page.ctx.font = `700 20px ${FONT_FAMILY}`;
+                    page.ctx.fillText(`Крюков Алексей Сергеевич  •  Тел.: ${ORG_DETAILS.phone}`, M + 18, y + 48);
+                    y += exH + 16;
+                }
+
+                const mCols = [520, 480, 436];
+                const metaH = 78;
+                drawCellBox(M, y, mCols[0], metaH, '#f8fafc');
+                drawCellBox(M + mCols[0], y, mCols[1], metaH, '#f8fafc');
+                drawCellBox(M + mCols[0] + mCols[1], y, mCols[2], metaH, '#f8fafc');
+                page.ctx.fillStyle = '#0284c7';
+                page.ctx.fillRect(M, y, 6, metaH);
+                const labels = ['ОБЪЕКТ МОНТАЖА', 'ЗАКАЗЧИК', 'ТЕЛЕФОН ЗАКАЗЧИКА'];
+                const vals = [address || '—', client || '—', phone || '—'];
+                let mx = M;
+                for (let i = 0; i < 3; i++) {
+                    page.ctx.fillStyle = '#64748b';
+                    page.ctx.font = `700 18px ${FONT_FAMILY}`;
+                    page.ctx.textAlign = 'left';
+                    page.ctx.fillText(labels[i], mx + 14, y + 22);
+                    page.ctx.fillStyle = '#0f172a';
+                    page.ctx.font = `700 22px ${FONT_FAMILY}`;
+                    const vLine = wrapCanvasLines(page.ctx, vals[i], mCols[i] - 28)[0];
+                    page.ctx.fillText(vLine, mx + 14, y + 50);
+                    mx += mCols[i];
+                }
+                y += metaH + 18;
+
+                const cols = [64, 792, 100, 120, 170, 190];
+                function drawActHeader() {
+                    const headers = ['№', 'Выполненные работы и материалы', 'Ед.', 'Кол-во', 'Цена, ₽', 'Сумма, ₽'];
+                    const aligns = ['center', 'left', 'center', 'center', 'right', 'right'];
+                    let cx = M;
+                    for (let i = 0; i < 6; i++) {
+                        drawCellBox(cx, y, cols[i], 46, '#0f172a', '#0f172a');
+                        page.ctx.fillStyle = '#ffffff';
+                        page.ctx.font = `700 21px ${FONT_FAMILY}`;
+                        page.ctx.textAlign = aligns[i];
+                        const tx = aligns[i] === 'left' ? cx + 14 : (aligns[i] === 'right' ? cx + cols[i] - 14 : cx + cols[i] / 2);
+                        page.ctx.fillText(headers[i], tx, y + 23);
+                        cx += cols[i];
+                    }
+                    y += 46;
+                }
+                drawActHeader();
+
+                let idx = 1;
+                units.forEach((u, uIdx) => {
+                    const ut = computeUnitTotals(u);
+                    if (units.length > 1) {
+                        ensureSpace(44, drawActHeader);
+                        const leftW = cols[0] + cols[1] + cols[2] + cols[3] + cols[4];
+                        drawCellBox(M, y, leftW, 44, '#e2e8f0');
+                        drawCellBox(M + leftW, y, cols[5], 44, '#e2e8f0');
+                        page.ctx.fillStyle = '#0f172a';
+                        page.ctx.font = `700 22px ${FONT_FAMILY}`;
+                        page.ctx.textAlign = 'left';
+                        page.ctx.fillText(`Система ${uIdx + 1}: ${u.title}`, M + 14, y + 22);
+                        page.ctx.textAlign = 'right';
+                        page.ctx.fillText(`${ut.totalClient.toLocaleString('ru-RU')} ₽`, M + CW - 14, y + 22);
+                        y += 44;
+                    }
+                    const rowsToDraw = [];
+                    if (u.eqName || ut.eqRetail > 0) {
+                        rowsToDraw.push({ idx: idx++, name: u.eqName || 'Климатическое оборудование', unit: 'компл', qty: '1', price: ut.eqRetail.toLocaleString('ru-RU'), sum: ut.eqRetail.toLocaleString('ru-RU'), bold: true });
+                    }
+                    items.forEach(item => {
+                        const q = (u.quantities && u.quantities[item.id]) ? u.quantities[item.id] : 0;
+                        if (q <= 0) return;
+                        const unitPrice = getItemEffectiveUnitPrice(item, ut.mult, ut.pipeSpec);
+                        const rowSum = round10(unitPrice * q);
+                        rowsToDraw.push({ idx: idx++, name: item.name, unit: item.unit, qty: String(q), price: unitPrice.toLocaleString('ru-RU'), sum: rowSum.toLocaleString('ru-RU'), bold: false });
+                    });
+                    rowsToDraw.forEach((r, ri) => {
+                        page.ctx.font = `${r.bold ? '600' : '400'} 21px ${FONT_FAMILY}`;
+                        const lines = wrapCanvasLines(page.ctx, r.name, cols[1] - 28);
+                        const rowH = Math.max(40, lines.length * 27 + 14);
+                        ensureSpace(rowH, drawActHeader);
+                        const bg = ri % 2 === 1 ? '#f8fafc' : '#ffffff';
+                        let cx = M;
+                        for (let ci = 0; ci < 6; ci++) { drawCellBox(cx, y, cols[ci], rowH, bg); cx += cols[ci]; }
+                        cx = M;
+                        page.ctx.fillStyle = '#64748b'; page.ctx.font = `500 20px ${FONT_FAMILY}`; page.ctx.textAlign = 'center';
+                        page.ctx.fillText(String(r.idx), cx + cols[0] / 2, y + rowH / 2); cx += cols[0];
+                        page.ctx.fillStyle = '#0f172a'; page.ctx.font = `${r.bold ? '700' : '500'} 21px ${FONT_FAMILY}`; page.ctx.textAlign = 'left';
+                        lines.forEach((ln, li) => page.ctx.fillText(ln, cx + 14, y + 21 + li * 27)); cx += cols[1];
+                        page.ctx.fillStyle = '#475569'; page.ctx.font = `400 20px ${FONT_FAMILY}`; page.ctx.textAlign = 'center';
+                        page.ctx.fillText(r.unit, cx + cols[2] / 2, y + rowH / 2); cx += cols[2];
+                        page.ctx.fillStyle = '#0f172a'; page.ctx.font = `600 21px ${FONT_FAMILY}`;
+                        page.ctx.fillText(r.qty, cx + cols[3] / 2, y + rowH / 2); cx += cols[3];
+                        page.ctx.font = `500 21px ${FONT_FAMILY}`; page.ctx.textAlign = 'right';
+                        page.ctx.fillText(r.price, cx + cols[4] - 14, y + rowH / 2); cx += cols[4];
+                        page.ctx.font = `700 21px ${FONT_FAMILY}`;
+                        page.ctx.fillText(r.sum, cx + cols[5] - 14, y + rowH / 2);
+                        y += rowH;
+                    });
+                });
+
+                const leftW = cols[0] + cols[1] + cols[2] + cols[3] + cols[4];
+                ensureSpace(320);
+                if (t.discountRub > 0) {
+                    drawCellBox(M, y, leftW, 42, '#fff1f2');
+                    drawCellBox(M + leftW, y, cols[5], 42, '#fff1f2');
+                    page.ctx.fillStyle = '#be123c'; page.ctx.font = `700 20px ${FONT_FAMILY}`; page.ctx.textAlign = 'right';
+                    page.ctx.fillText('Скидка:', M + leftW - 14, y + 21);
+                    page.ctx.fillText(`−${t.discountRub.toLocaleString('ru-RU')} ₽`, M + CW - 14, y + 21);
+                    y += 42;
+                }
+                drawCellBox(M, y, leftW, 54, '#0f172a', '#0f172a');
+                drawCellBox(M + leftW, y, cols[5], 54, '#0f172a', '#0f172a');
+                page.ctx.fillStyle = '#ffffff'; page.ctx.font = `700 22px ${FONT_FAMILY}`; page.ctx.textAlign = 'right';
+                page.ctx.fillText('ВСЕГО К ОПЛАТЕ ПО АКТУ:', M + leftW - 14, y + 27);
+                page.ctx.fillStyle = '#6ee7b7'; page.ctx.font = `700 25px ${FONT_FAMILY}`;
+                page.ctx.fillText(`${t.finalClient.toLocaleString('ru-RU')} ₽`, M + CW - 14, y + 27);
+                y += 72;
+
+                // Гарантийный талон
+                const gText = `Дата монтажа и запуска: ${today}   |   Гарантийный срок: ${actWarrantyMonths} мес.   Работы выполнены в полном объёме, оборудование проверено во всех режимах в присутствии Заказчика. Претензий к качеству, герметичности и внешнему виду Заказчик не имеет.`;
+                page.ctx.font = `400 19px ${FONT_FAMILY}`;
+                const gLines = wrapCanvasLines(page.ctx, gText, CW - 40);
+                const gH = 44 + gLines.length * 26 + 16;
+                drawCellBox(M, y, CW, gH, '#ecfdf5', '#6ee7b7');
+                page.ctx.fillStyle = '#059669'; page.ctx.fillRect(M, y, 6, gH);
+                page.ctx.fillStyle = '#065f46'; page.ctx.font = `700 18px ${FONT_FAMILY}`; page.ctx.textAlign = 'left';
+                page.ctx.fillText('ГАРАНТИЙНЫЙ ТАЛОН НА МОНТАЖНЫЕ РАБОТЫ', M + 18, y + 24);
+                page.ctx.fillStyle = '#0f172a'; page.ctx.font = `400 19px ${FONT_FAMILY}`;
+                gLines.forEach((ln, li) => page.ctx.fillText(ln, M + 18, y + 52 + li * 26));
+                y += gH + 34;
+
+                // Подписи сторон
+                const sigW = Math.floor(CW / 2) - 24;
+                page.ctx.fillStyle = '#64748b'; page.ctx.font = `700 16px ${FONT_FAMILY}`; page.ctx.textAlign = 'left';
+                page.ctx.fillText(`ИСПОЛНИТЕЛЬ (${useIp ? ORG_DETAILS.shortName : 'ФИЗ. ЛИЦО'}):`, M, y);
+                page.ctx.fillText('ЗАКАЗЧИК (РАБОТЫ ПРИНЯЛ, ГАРАНТИЮ ПОЛУЧИЛ):', M + sigW + 48, y);
+                y += 44;
+                page.ctx.strokeStyle = '#0f172a'; page.ctx.lineWidth = 2;
+                page.ctx.beginPath();
+                page.ctx.moveTo(M, y); page.ctx.lineTo(M + sigW, y);
+                page.ctx.moveTo(M + sigW + 48, y); page.ctx.lineTo(M + CW, y);
+                page.ctx.stroke();
+                page.ctx.fillStyle = '#0f172a'; page.ctx.font = `500 19px ${FONT_FAMILY}`;
+                page.ctx.fillText('________________ / Крюков А.С.', M, y - 16);
+                page.ctx.fillText(`________________ / ${client || '________________'}`, M + sigW + 48, y - 16);
             } else {
                 const t = computeCurrentTotals();
                 const address = document.getElementById('objAddress').value.trim();
@@ -3077,7 +3479,7 @@
                 const phone = document.getElementById('objPhone').value.trim();
 
                 // Шапка сметы (деловой бланк)
-                drawHvacBannerHeader('ПРИМЕРНЫЙ РАСЧЁТ СТОИМОСТИ', 'Предварительная смета работ и материалов', 'КОММЕРЧЕСКАЯ СМЕТА');
+                drawHvacBannerHeader('ПРИМЕРНЫЙ РАСЧЁТ СТОИМОСТИ', 'Предварительная смета работ и материалов', '');
                 drawOrgCanvasBlock();
 
                 if (address || client || phone) {
@@ -3307,9 +3709,10 @@
         async function saveDirectPdfFile(docType = 'estimate') {
             syncUIToActiveUnit();
             const isPriceList = docType === 'pricelist';
-            const rawAddr = document.getElementById('objAddress').value.trim() || (isPriceList ? 'Прайс_клиенту' : 'Смета');
+            const isAct = docType === 'act';
+            const rawAddr = document.getElementById('objAddress').value.trim() || (isPriceList ? 'Прайс_клиенту' : (isAct ? 'Акт_работ' : 'Смета'));
             const cleanAddr = rawAddr.replace(/[^a-zA-Zа-яА-Я0-9_-]/g, '_');
-            const pdfFileName = isPriceList ? `Прайс_монтаж_${cleanAddr}.pdf` : `Смета_${cleanAddr}.pdf`;
+            const pdfFileName = isPriceList ? `Прайс_монтаж_${cleanAddr}.pdf` : (isAct ? `Акт_и_гарантия_${cleanAddr}.pdf` : `Смета_${cleanAddr}.pdf`);
 
             const JsPDFClass = (window.jspdf && window.jspdf.jsPDF) || window.jsPDF;
             if (!JsPDFClass) {
@@ -3352,12 +3755,14 @@
 
         function saveDirectPdfFromModal() {
             if (currentPreviewMode === 'pricelist') saveDirectPdfFile('pricelist');
+            else if (currentPreviewMode === 'act') saveDirectPdfFile('act');
             else saveDirectPdfFile('estimate');
         }
 
         function printFromModal() {
             closePreviewModal();
             if (currentPreviewMode === 'pricelist') printOfficialDocument('pricelist');
+            else if (currentPreviewMode === 'act') printOfficialDocument('act');
             else printOfficialDocument('estimate');
         }
 
@@ -3433,7 +3838,7 @@
 
         function switchPreviewMode(mode) {
             currentPreviewMode = mode;
-            ['draft', 'pricelist', 'warehouse', 'text', 'internal'].forEach(m => {
+            ['draft', 'act', 'pricelist', 'warehouse', 'text', 'internal'].forEach(m => {
                 const btn = document.getElementById('prevBtn_' + m);
                 if (btn) btn.className = `px-3.5 py-1.5 rounded-xl text-xs font-bold whitespace-nowrap transition ${m === mode ? 'bg-emerald-600 text-white' : 'bg-slate-800 text-slate-300 hover:text-white'}`;
             });
@@ -3442,6 +3847,28 @@
 
             if (mode === 'draft') {
                 container.innerHTML = `<div class="bg-white text-slate-900 sm:rounded-xl sm:p-8 sm:shadow-2xl max-w-3xl mx-auto">${generateDocumentHtml()}</div>`;
+            } else if (mode === 'act') {
+                container.innerHTML = `
+                    <div class="max-w-3xl mx-auto space-y-4">
+                        <div class="bg-slate-900 p-3 sm:p-4 rounded-xl border border-sky-500/30 flex flex-wrap items-center justify-between gap-3 text-white">
+                            <div>
+                                <div class="font-extrabold text-sm text-sky-300">📝 Акт выполненных работ и гарантийный талон</div>
+                                <div class="text-xs text-slate-300">Переключатель «🏢 Реквизиты ИП» сверху меняет формат: ИП Крюков А.С. или Физ. лицо</div>
+                            </div>
+                            <div class="flex flex-wrap items-center gap-2">
+                                <label class="text-xs text-slate-300 flex items-center gap-1.5">
+                                    <span>Гарантия:</span>
+                                    <select onchange="setActWarrantyMonths(this.value)" class="bg-slate-950 border border-slate-700 rounded-lg px-2 py-1 text-xs font-bold text-emerald-300">
+                                        <option value="12" ${actWarrantyMonths === 12 ? 'selected' : ''}>12 мес.</option>
+                                        <option value="24" ${actWarrantyMonths === 24 ? 'selected' : ''}>24 мес.</option>
+                                        <option value="36" ${actWarrantyMonths === 36 ? 'selected' : ''}>36 мес.</option>
+                                    </select>
+                                </label>
+                                <button onclick="saveDirectPdfFile('act')" class="bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold px-3.5 py-1.5 rounded-xl transition shadow">📄 Скачать PDF</button>
+                            </div>
+                        </div>
+                        <div class="bg-white text-slate-900 sm:rounded-xl p-4 sm:p-8 sm:shadow-2xl">${generateActHtml()}</div>
+                    </div>`;
             } else if (mode === 'pricelist') {
                 container.innerHTML = `
                     <div class="max-w-3xl mx-auto space-y-4">
@@ -3480,6 +3907,11 @@
         }
 
         function copyFromPreview() {
+            if (currentPreviewMode === 'act') {
+                if (navigator.clipboard) navigator.clipboard.writeText(buildActText());
+                showToast('Текст акта и гарантии скопирован!');
+                return;
+            }
             if (currentPreviewMode === 'pricelist') {
                 if (navigator.clipboard) navigator.clipboard.writeText(buildClientPriceListText());
                 showToast('Текст прайс-листа скопирован!');
@@ -3498,7 +3930,7 @@
             syncUIToActiveUnit();
             const printEl = document.getElementById('printArea');
             if (!printEl) return;
-            printEl.innerHTML = docType === 'pricelist' ? generateClientPriceListHtml() : generateDocumentHtml();
+            printEl.innerHTML = docType === 'pricelist' ? generateClientPriceListHtml() : (docType === 'act' ? generateActHtml() : generateDocumentHtml());
             printEl.classList.remove('hidden');
             const oldTitle = document.title;
             document.title = ' ';
