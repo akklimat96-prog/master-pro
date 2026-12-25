@@ -478,14 +478,8 @@
                                 <button onclick="applyStage1Preset()" class="bg-blue-600 hover:bg-blue-500 text-white text-xs sm:text-sm font-bold px-3.5 py-2.5 rounded-xl transition shadow-lg shadow-blue-600/20 flex items-center gap-1.5">
                                     🧱 1-й этап (Закладка)
                                 </button>
-                                <button onclick="applyChase5mPreset()" class="bg-sky-600 hover:bg-sky-500 text-white text-xs sm:text-sm font-bold px-3.5 py-2.5 rounded-xl transition shadow-lg shadow-sky-600/20 flex items-center gap-1.5" title="Новостройка: штроба 4 м, трасса 5 м и опрессовка азотом">
-                                    🏗️ Трасса в штробе 5 м
-                                </button>
                                 <button onclick="applyStage2Preset()" class="bg-purple-600 hover:bg-purple-500 text-white text-xs sm:text-sm font-bold px-3.5 py-2.5 rounded-xl transition shadow-lg shadow-purple-600/20 flex items-center gap-1.5">
                                     ✨ 2-й этап (Навеска)
-                                </button>
-                                <button onclick="applyDismantleAndMountPreset()" class="bg-amber-600 hover:bg-amber-500 text-white text-xs sm:text-sm font-bold px-3.5 py-2.5 rounded-xl transition shadow-lg shadow-amber-600/20 flex items-center gap-1.5" title="Демонтаж старого кондиционера + новый стандартный монтаж">
-                                    ♻️ Демонтаж + монтаж
                                 </button>
                                 <button onclick="toggleToSelectorPanel()" class="bg-cyan-500 hover:bg-cyan-400 text-slate-950 text-xs sm:text-sm font-extrabold px-4 py-2.5 rounded-xl transition shadow-lg shadow-cyan-500/20 flex items-center gap-1.5">
                                     🧼 ТО (Обслуживание)
@@ -2086,45 +2080,6 @@
             document.getElementById('objStatus').value = 'done';
             saveState(); renderAll();
             showToast('Заполнен 2-й этап (Навеска и пусконаладка)!');
-        }
-
-        function applyChase5mPreset() {
-            const len = 5;
-            document.getElementById('presetLength').value = len;
-            const unitMult = parseFloat(document.getElementById('modelMultiplier').value) || 1.0;
-            const pipesCode = document.getElementById('pipeSpecSelect').value || '1/4_3/8';
-            const wallId = document.getElementById('presetWall').value;
-            items.forEach(i => i.qty = 0);
-            const setQ = (id, q) => { const it = items.find(x => x.id === id); if (it) it.qty = q; };
-
-            setQ('w_out_unit', 1);
-            setQ('w_route', len);
-            setQ('w_press_n2', 1);
-            if (wallId !== 'none') setQ(wallId, 1);
-            if (wallId === 'w_hole_concrete') setQ('w_chase_concrete', 4);
-            else if (wallId === 'w_hole_block') setQ('w_chase_block', 4);
-            else setQ('w_chase_brick', 4);
-
-            applyPipeSpecQuantities(pipesCode, len, unitMult, setQ);
-
-            setQ('m_cab_5_15', 5.5);
-            setQ('m_drain_16', 5);
-            setQ('m_dowel_6_40', 10);
-            setQ('m_dowel_10_120', 4);
-            setQ('m_bolt', 4);
-            setQ('m_tape', 1);
-
-            document.getElementById('objStatus').value = 'stage1';
-            saveState(); renderAll();
-            showToast('🏗️ Заполнен пресет: Трасса в штробе 5 м + опрессовка!');
-        }
-
-        function applyDismantleAndMountPreset() {
-            applyPreset(false);
-            const d = items.find(x => x.id === 'w_dismantle_ac');
-            if (d) d.qty = 1;
-            saveState(); renderAll();
-            showToast('♻️ Заполнен пресет: Демонтаж + новый монтаж!');
         }
 
         function toggleToSelectorPanel() {
