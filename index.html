@@ -415,6 +415,7 @@
                             <div class="sm:col-span-3">
                                 <label class="block text-xs font-bold text-emerald-400 mb-1.5 whitespace-nowrap">❄️ 1. Мощность блока</label>
                                 <select id="modelMultiplier" onchange="onUnitMetaChange()" class="pro-input w-full h-11 rounded-xl px-2.5 text-xs sm:text-sm font-semibold">
+                                    <option value="1.0">— Не выбрано —</option>
                                     <option value="1.0">07–11 BTU (×1.0)</option>
                                     <option value="1.3">12–18 BTU (×1.3)</option>
                                     <option value="1.7">19–30 BTU (×1.7)</option>
@@ -424,6 +425,7 @@
                             <div class="sm:col-span-3">
                                 <label class="block text-xs font-bold text-amber-400 mb-1.5 whitespace-nowrap">🟠 2. Труба трассы</label>
                                 <select id="pipeSpecSelect" onchange="onUnitMetaChange()" class="pro-input w-full h-11 rounded-xl px-2.5 text-xs sm:text-sm font-semibold">
+                                    <option value="none">— Не выбрано (без трубы) —</option>
                                     <option value="1/4_3/8">1/4 + 3/8 (600 ₽/м)</option>
                                     <option value="1/4_1/2">1/4 + 1/2 (670 ₽/м)</option>
                                     <option value="1/4_5/8">1/4 + 5/8 (710 ₽/м)</option>
@@ -541,17 +543,26 @@
                     </div>
                 </div>
 
-                <!-- 2Б. МУЛЬТИ-СПЛИТ СИСТЕМА (ОБОРУДОВАНИЕ И МОНТАЖ БЛОКОВ, БЕЗ ТРАСС) -->
+                <!-- 2Б. МУЛЬТИ-СПЛИТ СИСТЕМА (СВОРАЧИВАЕМЫЙ АККОРДЕОН, ОБОРУДОВАНИЕ И МОНТАЖ) -->
                 <div class="pro-card rounded-2xl overflow-hidden">
-                    <div class="bg-gradient-to-r from-indigo-950/80 via-slate-900 to-cyan-950/60 px-4 sm:px-5 py-3 border-b border-cyan-500/20 flex flex-wrap items-center justify-between gap-2">
+                    <button type="button" onclick="toggleMultiSplitPanel()" class="w-full bg-gradient-to-r from-indigo-950/80 via-slate-900 to-cyan-950/60 hover:from-indigo-900/80 hover:to-cyan-900/60 px-4 sm:px-5 py-3 flex flex-wrap items-center justify-between gap-2 transition text-left">
                         <div class="flex items-center gap-2.5">
                             <span class="w-7 h-7 rounded-lg bg-indigo-500/20 border border-indigo-400/40 flex items-center justify-center text-sm">🧩</span>
-                            <h2 class="font-bold text-sm sm:text-base text-white">Мульти-сплит система</h2>
-                            <span class="text-[10px] font-bold px-2 py-0.5 rounded-md bg-indigo-500/20 text-indigo-200 border border-indigo-400/30">Только монтаж блоков</span>
+                            <h2 id="multiSplitToggleTitle" class="font-bold text-sm sm:text-base text-white">Мульти-сплит система (раскрыть)</h2>
                         </div>
-                        <span id="multiSplitTotalBadge" class="text-xs font-extrabold text-emerald-300 bg-slate-950/80 border border-emerald-500/30 px-2.5 py-1 rounded-lg">0 ₽</span>
-                    </div>
-                    <div class="p-4 sm:p-5 space-y-5">
+                        <div class="flex items-center gap-2">
+                            <span id="multiSplitTotalBadge" class="text-xs font-extrabold text-emerald-300 bg-slate-950/80 border border-emerald-500/30 px-2.5 py-1 rounded-lg">0 ₽</span>
+                            <span id="multiSplitChevron" class="text-cyan-300 font-bold text-sm transition-transform">▾</span>
+                        </div>
+                    </button>
+                    <div id="multiSplitPanelBody" class="hidden border-t border-cyan-500/20 p-4 sm:p-5 space-y-5">
+                        <!-- Привязка к системе -->
+                        <div class="flex flex-wrap items-center gap-2 bg-slate-950/70 border border-slate-800 rounded-xl px-3 py-2">
+                            <label for="multiSplitTargetUnit" class="text-xs font-bold text-indigo-300 whitespace-nowrap">🔗 Привязать к системе:</label>
+                            <select id="multiSplitTargetUnit" onchange="setMultiSplitTargetUnit(this.value)" class="pro-input flex-1 min-w-[180px] rounded-lg px-2.5 py-1.5 text-xs font-semibold">
+                                <option value="__separate__">Отдельный раздел</option>
+                            </select>
+                        </div>
                         <!-- А) Наружные блоки -->
                         <div class="space-y-2.5">
                             <div class="flex flex-wrap items-center justify-between gap-2">
@@ -1208,6 +1219,7 @@
         ];
 
         const PIPE_ROUTE_PRICES = {
+            'none': 0,
             '1/4_3/8': 600,
             '1/4_1/2': 670,
             '1/4_5/8': 710,
@@ -1217,6 +1229,7 @@
         };
 
         const PIPE_ROUTE_MULTS = {
+            'none': 0,
             '1/4_3/8': 1.0,
             '1/4_1/2': 670 / 600,
             '1/4_5/8': 710 / 600,
@@ -1312,13 +1325,63 @@
 
         let multiSplitOutdoor = [];
         let multiSplitIndoor = [];
+        let multiSplitTargetUnit = '__separate__';
+        let isMultiSplitExpanded = false;
+
+        function setMultiSplitTargetUnit(val) {
+            multiSplitTargetUnit = val || '__separate__';
+            saveMultiSplit();
+            calculateTotals();
+        }
+
+        function refreshMultiSplitTargetSelect() {
+            const sel = document.getElementById('multiSplitTargetUnit');
+            if (!sel) return;
+            const prev = multiSplitTargetUnit || '__separate__';
+            let html = `<option value="__separate__">Отдельный раздел</option>`;
+            units.forEach((u, i) => {
+                const label = `Система ${i + 1}: ${u.title}`;
+                html += `<option value="${u.id}">${label}</option>`;
+            });
+            sel.innerHTML = html;
+            const exists = prev === '__separate__' || units.some(u => u.id === prev);
+            multiSplitTargetUnit = exists ? prev : '__separate__';
+            sel.value = multiSplitTargetUnit;
+        }
+
+        function isMultiSplitBoundToUnit(u) {
+            return multiSplitTargetUnit && multiSplitTargetUnit !== '__separate__' && u && u.id === multiSplitTargetUnit;
+        }
+
+        function toggleMultiSplitPanel() {
+            isMultiSplitExpanded = !isMultiSplitExpanded;
+            const body = document.getElementById('multiSplitPanelBody');
+            const chev = document.getElementById('multiSplitChevron');
+            if (body) body.classList.toggle('hidden', !isMultiSplitExpanded);
+            if (chev) chev.innerText = isMultiSplitExpanded ? '▴' : '▾';
+            updateMultiSplitHeaderTitle();
+        }
+
+        function updateMultiSplitHeaderTitle() {
+            const titleEl = document.getElementById('multiSplitToggleTitle');
+            if (!titleEl) return;
+            const outCount = multiSplitOutdoor.reduce((s, r) => s + Math.max(1, parseInt(r.qty, 10) || 1), 0);
+            const inCount = multiSplitIndoor.reduce((s, r) => s + Math.max(1, parseInt(r.qty, 10) || 1), 0);
+            if (outCount > 0 || inCount > 0) {
+                titleEl.innerText = `Мульти-сплит: ${outCount} наруж. / ${inCount} внутр.`;
+            } else {
+                titleEl.innerText = isMultiSplitExpanded ? 'Мульти-сплит система' : '+ Мульти-сплит система (раскрыть)';
+            }
+        }
 
         const MULTI_OUTDOOR_OPTIONS = [
+            { id: 'none', label: '— Не выбрано (без монтажа) —' },
             { id: 'w_ms_out_2_3', label: '2–3 порта' },
             { id: 'w_ms_out_4_5', label: '4–5 портов' },
             { id: 'w_ms_out_heavy', label: 'Полупром / тяжёлый' }
         ];
         const MULTI_INDOOR_OPTIONS = [
+            { id: 'none', label: '— Не выбрано (без монтажа) —' },
             { id: 'w_ms_in_07_09', label: 'Настенный 07–09' },
             { id: 'w_ms_in_12', label: 'Настенный 12' },
             { id: 'w_ms_in_18_24', label: 'Настенный 18–24' },
@@ -1327,6 +1390,7 @@
         ];
 
         function getMultiItemPrice(typeId) {
+            if (typeId === 'none') return 0;
             const it = items.find(x => x.id === typeId);
             if (it) return round10(it.retail || 0);
             const def = DEFAULT_ITEMS.find(x => x.id === typeId);
@@ -1335,12 +1399,12 @@
 
         function saveMultiSplit() {
             try {
-                localStorage.setItem(LOCAL_MULTISPLIT_KEY, JSON.stringify({ outdoor: multiSplitOutdoor, indoor: multiSplitIndoor }));
+                localStorage.setItem(LOCAL_MULTISPLIT_KEY, JSON.stringify({ outdoor: multiSplitOutdoor, indoor: multiSplitIndoor, targetUnit: multiSplitTargetUnit }));
             } catch (e) {}
         }
 
         function addMultiSplitOutdoor() {
-            multiSplitOutdoor.push({ id: 'mso_' + Date.now() + '_' + Math.random().toString(36).slice(2, 5), model: '', typeId: 'w_ms_out_2_3', qty: 1 });
+            multiSplitOutdoor.push({ id: 'mso_' + Date.now() + '_' + Math.random().toString(36).slice(2, 5), model: '', typeId: 'w_ms_out_2_3', qty: 1, eqCost: 0, eqRetail: 0 });
             saveMultiSplit();
             renderMultiSplit();
             calculateTotals();
@@ -1355,14 +1419,17 @@
 
         function updateMultiSplitOutdoor(idx, field, val) {
             if (!multiSplitOutdoor[idx]) return;
-            multiSplitOutdoor[idx][field] = field === 'qty' ? Math.max(1, parseInt(val, 10) || 1) : val;
+            if (field === 'qty') multiSplitOutdoor[idx].qty = Math.max(1, parseInt(val, 10) || 1);
+            else if (field === 'eqCost') multiSplitOutdoor[idx].eqCost = Math.max(0, parseFloat(val) || 0);
+            else if (field === 'eqRetail') multiSplitOutdoor[idx].eqRetail = round10(Math.max(0, parseFloat(val) || 0));
+            else multiSplitOutdoor[idx][field] = val;
             saveMultiSplit();
             renderMultiSplitTotalsOnly();
             calculateTotals();
         }
 
         function addMultiSplitIndoor() {
-            multiSplitIndoor.push({ id: 'msi_' + Date.now() + '_' + Math.random().toString(36).slice(2, 5), model: '', typeId: 'w_ms_in_07_09', qty: 1 });
+            multiSplitIndoor.push({ id: 'msi_' + Date.now() + '_' + Math.random().toString(36).slice(2, 5), model: '', typeId: 'w_ms_in_07_09', qty: 1, eqCost: 0, eqRetail: 0 });
             saveMultiSplit();
             renderMultiSplit();
             calculateTotals();
@@ -1377,54 +1444,107 @@
 
         function updateMultiSplitIndoor(idx, field, val) {
             if (!multiSplitIndoor[idx]) return;
-            multiSplitIndoor[idx][field] = field === 'qty' ? Math.max(1, parseInt(val, 10) || 1) : val;
+            if (field === 'qty') multiSplitIndoor[idx].qty = Math.max(1, parseInt(val, 10) || 1);
+            else if (field === 'eqCost') multiSplitIndoor[idx].eqCost = Math.max(0, parseFloat(val) || 0);
+            else if (field === 'eqRetail') multiSplitIndoor[idx].eqRetail = round10(Math.max(0, parseFloat(val) || 0));
+            else multiSplitIndoor[idx][field] = val;
             saveMultiSplit();
             renderMultiSplitTotalsOnly();
             calculateTotals();
         }
 
-        function computeMultiSplitWorkTotal() {
-            let total = 0;
+        function computeMultiSplitTotals() {
+            let workTotal = 0, eqClient = 0, eqCost = 0;
             multiSplitOutdoor.forEach(r => {
-                total += round10(getMultiItemPrice(r.typeId) * Math.max(1, parseInt(r.qty, 10) || 1));
+                const qty = Math.max(1, parseInt(r.qty, 10) || 1);
+                workTotal += round10(getMultiItemPrice(r.typeId) * qty);
+                eqClient += round10(round10(parseFloat(r.eqRetail) || 0) * qty);
+                eqCost += (parseFloat(r.eqCost) || 0) * qty;
             });
             multiSplitIndoor.forEach(r => {
-                total += round10(getMultiItemPrice(r.typeId) * Math.max(1, parseInt(r.qty, 10) || 1));
+                const qty = Math.max(1, parseInt(r.qty, 10) || 1);
+                workTotal += round10(getMultiItemPrice(r.typeId) * qty);
+                eqClient += round10(round10(parseFloat(r.eqRetail) || 0) * qty);
+                eqCost += (parseFloat(r.eqCost) || 0) * qty;
             });
-            return round10(total);
+            return { workTotal: round10(workTotal), eqClient: round10(eqClient), eqCost: Math.round(eqCost) };
+        }
+
+        function computeMultiSplitWorkTotal() {
+            return computeMultiSplitTotals().workTotal;
+        }
+
+        function cleanMultiSplitModelName(rawModel, kind) {
+            let s = String(rawModel || '').trim();
+            if (!s) return '';
+            if (kind === 'outdoor') {
+                s = s.replace(/^(?:(?:наружный\s+блок|блок\s+наружный)(?:\s+мульти[-\s]?сплит(?:\s+системы)?)?)[\s:,\-–—]*/i, '').trim();
+            } else {
+                s = s.replace(/^(?:(?:внутренний\s+блок|блок\s+внутренний)(?:\s+мульти[-\s]?сплит(?:\s+системы)?)?)[\s:,\-–—]*/i, '').trim();
+            }
+            return s;
+        }
+
+        function getMultiSplitEquipmentLines() {
+            const lines = [];
+            multiSplitOutdoor.forEach(r => {
+                const qty = Math.max(1, parseInt(r.qty, 10) || 1);
+                const price = round10(parseFloat(r.eqRetail) || 0);
+                if (price <= 0) return;
+                const modelTxt = cleanMultiSplitModelName(r.model, 'outdoor');
+                const name = modelTxt ? `Наружный блок ${modelTxt}` : 'Наружный блок';
+                lines.push({ name, unit: 'шт', qty, price, sum: round10(price * qty) });
+            });
+            multiSplitIndoor.forEach(r => {
+                const qty = Math.max(1, parseInt(r.qty, 10) || 1);
+                const price = round10(parseFloat(r.eqRetail) || 0);
+                if (price <= 0) return;
+                const modelTxt = cleanMultiSplitModelName(r.model, 'indoor');
+                const name = modelTxt ? `Внутренний блок ${modelTxt}` : 'Внутренний блок';
+                lines.push({ name, unit: 'шт', qty, price, sum: round10(price * qty) });
+            });
+            return lines;
         }
 
         function getMultiSplitLines() {
             const lines = [];
             multiSplitOutdoor.forEach(r => {
+                if (r.typeId === 'none') return;
                 const qty = Math.max(1, parseInt(r.qty, 10) || 1);
-                const opt = MULTI_OUTDOOR_OPTIONS.find(o => o.id === r.typeId) || MULTI_OUTDOOR_OPTIONS[0];
+                const opt = MULTI_OUTDOOR_OPTIONS.find(o => o.id === r.typeId);
                 const price = round10(getMultiItemPrice(r.typeId));
-                const modelTxt = (r.model || '').trim();
-                const name = modelTxt ? `Монтаж наружного блока ${modelTxt} (${opt.label})` : `Монтаж наружного блока (${opt.label})`;
+                if (price <= 0) return;
+                const modelTxt = cleanMultiSplitModelName(r.model, 'outdoor');
+                const portTxt = (opt && opt.id !== 'none') ? ` (${opt.label})` : '';
+                const name = modelTxt ? `Монтаж наружного блока ${modelTxt}${portTxt}` : `Монтаж наружного блока${portTxt}`;
                 lines.push({ name, unit: 'шт', qty, price, sum: round10(price * qty) });
             });
             multiSplitIndoor.forEach(r => {
+                if (r.typeId === 'none') return;
                 const qty = Math.max(1, parseInt(r.qty, 10) || 1);
-                const opt = MULTI_INDOOR_OPTIONS.find(o => o.id === r.typeId) || MULTI_INDOOR_OPTIONS[0];
                 const price = round10(getMultiItemPrice(r.typeId));
-                const modelTxt = (r.model || '').trim();
-                const name = modelTxt ? `Монтаж внутреннего блока ${modelTxt} (${opt.label})` : `Монтаж внутреннего блока (${opt.label})`;
+                if (price <= 0) return;
+                const modelTxt = cleanMultiSplitModelName(r.model, 'indoor');
+                const name = modelTxt ? `Монтаж внутреннего блока ${modelTxt}` : 'Монтаж внутреннего блока';
                 lines.push({ name, unit: 'шт', qty, price, sum: round10(price * qty) });
             });
             return lines;
         }
 
         function renderMultiSplitTotalsOnly() {
+            const mt = computeMultiSplitTotals();
             const badge = document.getElementById('multiSplitTotalBadge');
-            if (badge) badge.innerText = `${computeMultiSplitWorkTotal().toLocaleString('ru-RU')} ₽`;
+            if (badge) badge.innerText = `${round10(mt.workTotal + mt.eqClient).toLocaleString('ru-RU')} ₽`;
+            updateMultiSplitHeaderTitle();
             multiSplitOutdoor.forEach((r, i) => {
+                const qty = Math.max(1, parseInt(r.qty, 10) || 1);
                 const el = document.getElementById('ms_out_sum_' + i);
-                if (el) el.innerText = `${round10(getMultiItemPrice(r.typeId) * Math.max(1, parseInt(r.qty, 10) || 1)).toLocaleString('ru-RU')} ₽`;
+                if (el) el.innerText = `${round10((getMultiItemPrice(r.typeId) + round10(parseFloat(r.eqRetail) || 0)) * qty).toLocaleString('ru-RU')} ₽`;
             });
             multiSplitIndoor.forEach((r, i) => {
+                const qty = Math.max(1, parseInt(r.qty, 10) || 1);
                 const el = document.getElementById('ms_in_sum_' + i);
-                if (el) el.innerText = `${round10(getMultiItemPrice(r.typeId) * Math.max(1, parseInt(r.qty, 10) || 1)).toLocaleString('ru-RU')} ₽`;
+                if (el) el.innerText = `${round10((getMultiItemPrice(r.typeId) + round10(parseFloat(r.eqRetail) || 0)) * qty).toLocaleString('ru-RU')} ₽`;
             });
         }
 
@@ -1436,16 +1556,22 @@
                 } else {
                     outBox.innerHTML = multiSplitOutdoor.map((r, i) => {
                         const qty = Math.max(1, parseInt(r.qty, 10) || 1);
-                        const sum = round10(getMultiItemPrice(r.typeId) * qty);
+                        const sum = round10((getMultiItemPrice(r.typeId) + round10(parseFloat(r.eqRetail) || 0)) * qty);
                         const opts = MULTI_OUTDOOR_OPTIONS.map(o => `<option value="${o.id}" ${o.id === r.typeId ? 'selected' : ''}>${o.label} (${getMultiItemPrice(o.id).toLocaleString('ru-RU')} ₽)</option>`).join('');
                         const safeModel = String(r.model || '').replace(/"/g, '&quot;');
-                        return `<div class="grid grid-cols-1 sm:grid-cols-12 gap-2 items-center bg-slate-950/80 border border-slate-800 rounded-xl p-2.5">
-                            <input type="text" value="${safeModel}" oninput="updateMultiSplitOutdoor(${i}, 'model', this.value)" placeholder="Модель наружного блока" class="pro-input sm:col-span-4 rounded-lg px-2.5 py-2 text-xs">
-                            <select onchange="updateMultiSplitOutdoor(${i}, 'typeId', this.value)" class="pro-input sm:col-span-4 rounded-lg px-2 py-2 text-xs">${opts}</select>
-                            <input type="number" min="1" step="1" value="${qty}" oninput="updateMultiSplitOutdoor(${i}, 'qty', this.value)" class="pro-input sm:col-span-2 rounded-lg px-2 py-2 text-xs text-center font-bold">
-                            <div class="sm:col-span-2 flex items-center justify-end gap-1.5">
-                                <span id="ms_out_sum_${i}" class="text-xs font-extrabold text-emerald-400 whitespace-nowrap">${sum.toLocaleString('ru-RU')} ₽</span>
-                                <button type="button" onclick="removeMultiSplitOutdoor(${i})" class="w-7 h-7 rounded-lg bg-slate-800 hover:bg-rose-950 text-rose-300 text-xs font-bold border border-slate-700">✕</button>
+                        return `<div class="bg-slate-950/80 border border-slate-800 rounded-xl p-2.5 space-y-2">
+                            <div class="grid grid-cols-1 sm:grid-cols-12 gap-2 items-center">
+                                <input type="text" value="${safeModel}" oninput="updateMultiSplitOutdoor(${i}, 'model', this.value)" placeholder="Модель наружного блока" class="pro-input sm:col-span-4 rounded-lg px-2.5 py-2 text-xs">
+                                <select onchange="updateMultiSplitOutdoor(${i}, 'typeId', this.value)" class="pro-input sm:col-span-4 rounded-lg px-2 py-2 text-xs">${opts}</select>
+                                <input type="number" min="1" step="1" value="${qty}" oninput="updateMultiSplitOutdoor(${i}, 'qty', this.value)" class="pro-input sm:col-span-2 rounded-lg px-2 py-2 text-xs text-center font-bold" title="Количество, шт.">
+                                <div class="sm:col-span-2 flex items-center justify-end gap-1.5">
+                                    <span id="ms_out_sum_${i}" class="text-xs font-extrabold text-emerald-400 whitespace-nowrap">${sum.toLocaleString('ru-RU')} ₽</span>
+                                    <button type="button" onclick="removeMultiSplitOutdoor(${i})" class="w-7 h-7 rounded-lg bg-slate-800 hover:bg-rose-950 text-rose-300 text-xs font-bold border border-slate-700">✕</button>
+                                </div>
+                            </div>
+                            <div class="grid grid-cols-2 gap-2">
+                                <input type="number" min="0" step="100" value="${r.eqCost || ''}" oninput="updateMultiSplitOutdoor(${i}, 'eqCost', this.value)" placeholder="Закуп за 1 шт. (₽)" class="pro-input rounded-lg px-2.5 py-1.5 text-xs text-amber-200 border-amber-500/30" title="Закупочная цена оборудования (не видна клиенту)">
+                                <input type="number" min="0" step="100" value="${r.eqRetail || ''}" oninput="updateMultiSplitOutdoor(${i}, 'eqRetail', this.value)" placeholder="Цена клиенту за 1 шт. (₽)" class="pro-input rounded-lg px-2.5 py-1.5 text-xs text-emerald-300 border-emerald-500/30" title="Цена продажи оборудования клиенту (округляется до 10 ₽)">
                             </div>
                         </div>`;
                     }).join('');
@@ -1458,16 +1584,22 @@
                 } else {
                     inBox.innerHTML = multiSplitIndoor.map((r, i) => {
                         const qty = Math.max(1, parseInt(r.qty, 10) || 1);
-                        const sum = round10(getMultiItemPrice(r.typeId) * qty);
+                        const sum = round10((getMultiItemPrice(r.typeId) + round10(parseFloat(r.eqRetail) || 0)) * qty);
                         const opts = MULTI_INDOOR_OPTIONS.map(o => `<option value="${o.id}" ${o.id === r.typeId ? 'selected' : ''}>${o.label} (${getMultiItemPrice(o.id).toLocaleString('ru-RU')} ₽)</option>`).join('');
                         const safeModel = String(r.model || '').replace(/"/g, '&quot;');
-                        return `<div class="grid grid-cols-1 sm:grid-cols-12 gap-2 items-center bg-slate-950/80 border border-slate-800 rounded-xl p-2.5">
-                            <input type="text" value="${safeModel}" oninput="updateMultiSplitIndoor(${i}, 'model', this.value)" placeholder="Модель внутреннего блока" class="pro-input sm:col-span-4 rounded-lg px-2.5 py-2 text-xs">
-                            <select onchange="updateMultiSplitIndoor(${i}, 'typeId', this.value)" class="pro-input sm:col-span-4 rounded-lg px-2 py-2 text-xs">${opts}</select>
-                            <input type="number" min="1" step="1" value="${qty}" oninput="updateMultiSplitIndoor(${i}, 'qty', this.value)" class="pro-input sm:col-span-2 rounded-lg px-2 py-2 text-xs text-center font-bold">
-                            <div class="sm:col-span-2 flex items-center justify-end gap-1.5">
-                                <span id="ms_in_sum_${i}" class="text-xs font-extrabold text-emerald-400 whitespace-nowrap">${sum.toLocaleString('ru-RU')} ₽</span>
-                                <button type="button" onclick="removeMultiSplitIndoor(${i})" class="w-7 h-7 rounded-lg bg-slate-800 hover:bg-rose-950 text-rose-300 text-xs font-bold border border-slate-700">✕</button>
+                        return `<div class="bg-slate-950/80 border border-slate-800 rounded-xl p-2.5 space-y-2">
+                            <div class="grid grid-cols-1 sm:grid-cols-12 gap-2 items-center">
+                                <input type="text" value="${safeModel}" oninput="updateMultiSplitIndoor(${i}, 'model', this.value)" placeholder="Модель внутреннего блока" class="pro-input sm:col-span-4 rounded-lg px-2.5 py-2 text-xs">
+                                <select onchange="updateMultiSplitIndoor(${i}, 'typeId', this.value)" class="pro-input sm:col-span-4 rounded-lg px-2 py-2 text-xs">${opts}</select>
+                                <input type="number" min="1" step="1" value="${qty}" oninput="updateMultiSplitIndoor(${i}, 'qty', this.value)" class="pro-input sm:col-span-2 rounded-lg px-2 py-2 text-xs text-center font-bold" title="Количество, шт.">
+                                <div class="sm:col-span-2 flex items-center justify-end gap-1.5">
+                                    <span id="ms_in_sum_${i}" class="text-xs font-extrabold text-emerald-400 whitespace-nowrap">${sum.toLocaleString('ru-RU')} ₽</span>
+                                    <button type="button" onclick="removeMultiSplitIndoor(${i})" class="w-7 h-7 rounded-lg bg-slate-800 hover:bg-rose-950 text-rose-300 text-xs font-bold border border-slate-700">✕</button>
+                                </div>
+                            </div>
+                            <div class="grid grid-cols-2 gap-2">
+                                <input type="number" min="0" step="100" value="${r.eqCost || ''}" oninput="updateMultiSplitIndoor(${i}, 'eqCost', this.value)" placeholder="Закуп за 1 шт. (₽)" class="pro-input rounded-lg px-2.5 py-1.5 text-xs text-amber-200 border-amber-500/30" title="Закупочная цена оборудования (не видна клиенту)">
+                                <input type="number" min="0" step="100" value="${r.eqRetail || ''}" oninput="updateMultiSplitIndoor(${i}, 'eqRetail', this.value)" placeholder="Цена клиенту за 1 шт. (₽)" class="pro-input rounded-lg px-2.5 py-1.5 text-xs text-emerald-300 border-emerald-500/30" title="Цена продажи оборудования клиенту (округляется до 10 ₽)">
                             </div>
                         </div>`;
                     }).join('');
@@ -1491,7 +1623,8 @@
         function getItemEffectiveUnitPrice(item, unitMult, pipeSpec) {
             if (item.cat === 'work') {
                 if (item.id === 'w_route' || item.isRouteWork) {
-                    return round10(PIPE_ROUTE_PRICES[pipeSpec] || 600);
+                    if (pipeSpec === 'none') return 0;
+                    return round10(PIPE_ROUTE_PRICES[pipeSpec] !== undefined ? PIPE_ROUTE_PRICES[pipeSpec] : 600);
                 }
                 if (item.id === 'w_in_unit' || item.id === 'w_out_unit' || item.id === 'w_stage2_call') {
                     return round10((item.retail || 0) * (parseFloat(unitMult) || 1.0));
@@ -1629,14 +1762,17 @@
                 const msRaw = JSON.parse(localStorage.getItem(LOCAL_MULTISPLIT_KEY));
                 multiSplitOutdoor = (msRaw && Array.isArray(msRaw.outdoor)) ? msRaw.outdoor : [];
                 multiSplitIndoor = (msRaw && Array.isArray(msRaw.indoor)) ? msRaw.indoor : [];
+                multiSplitTargetUnit = (msRaw && msRaw.targetUnit) ? msRaw.targetUnit : '__separate__';
             } catch(e) {
                 multiSplitOutdoor = [];
                 multiSplitIndoor = [];
+                multiSplitTargetUnit = '__separate__';
             }
 
             activeUnitIndex = 0;
             syncIncludeOrgCheckboxes();
             syncActiveUnitToUI();
+            refreshMultiSplitTargetSelect();
             renderMultiSplit();
             updateHistoryBadge();
             renderAll();
@@ -1873,6 +2009,7 @@
                 discountVal: parseFloat(document.getElementById('discountVal').value) || 0,
                 discountType: document.getElementById('discountType').value || 'rub',
                 units: JSON.parse(JSON.stringify(units)),
+                multiSplit: { outdoor: JSON.parse(JSON.stringify(multiSplitOutdoor)), indoor: JSON.parse(JSON.stringify(multiSplitIndoor)), targetUnit: multiSplitTargetUnit || '__separate__' },
                 customPrices: customPrices,
                 detailedBreakdown: detailedBreakdown,
                 totalClient: totals.finalClient,
@@ -2005,7 +2142,13 @@
                 });
             }
             units = (obj.units && obj.units.length) ? JSON.parse(JSON.stringify(obj.units)) : [createDefaultUnit(1)];
-            activeUnitIndex = 0; syncActiveUnitToUI(); saveState(); renderAll();
+            if (obj.multiSplit) {
+                multiSplitOutdoor = Array.isArray(obj.multiSplit.outdoor) ? JSON.parse(JSON.stringify(obj.multiSplit.outdoor)) : [];
+                multiSplitIndoor = Array.isArray(obj.multiSplit.indoor) ? JSON.parse(JSON.stringify(obj.multiSplit.indoor)) : [];
+                multiSplitTargetUnit = obj.multiSplit.targetUnit || '__separate__';
+                saveMultiSplit();
+            }
+            activeUnitIndex = 0; syncActiveUnitToUI(); refreshMultiSplitTargetSelect(); renderMultiSplit(); saveState(); renderAll();
             if (!silent) {
                 toggleHistoryModal();
                 showToast(`Загружен: ${obj.address}`);
@@ -2448,7 +2591,7 @@
         function computeUnitTotals(u) {
             const mult = parseFloat(u.mult) || 1.0;
             const pipeSpec = u.pipeSpec || '1/4_3/8';
-            const routePrice = PIPE_ROUTE_PRICES[pipeSpec] || 600;
+            const routePrice = pipeSpec === 'none' ? 0 : (PIPE_ROUTE_PRICES[pipeSpec] !== undefined ? PIPE_ROUTE_PRICES[pipeSpec] : 600);
             const eqCost = parseFloat(u.eqCost) || 0;
             const eqRetail = round10(parseFloat(u.eqRetail) || 0);
             let clientWork = 0, clientMat = 0, zakupMat = 0, rashodkaMat = 0;
@@ -2489,10 +2632,12 @@
         function computeCurrentTotals() {
             syncUIToActiveUnit(); let cw = 0, cm = 0, zm = 0, rm = 0, ec = 0, er = 0;
             units.forEach(u => { const ut = computeUnitTotals(u); cw += ut.clientWork; cm += ut.clientMat; zm += ut.zakupMat; rm += ut.rashodkaMat; ec += ut.eqCost; er += ut.eqRetail; });
-            const multiWork = computeMultiSplitWorkTotal();
-            cw = round10(cw + multiWork);
+            const msTotals = computeMultiSplitTotals();
+            cw = round10(cw + msTotals.workTotal);
             cm = round10(cm);
-            er = round10(er);
+            er = round10(er + msTotals.eqClient);
+            ec = Math.round(ec + msTotals.eqCost);
+            const multiWork = msTotals.workTotal;
             const subtotalClient = round10(cw + cm + er);
             const discVal = Math.max(0, parseFloat(document.getElementById('discountVal')?.value) || 0);
             const discType = document.getElementById('discountType')?.value || 'rub';
@@ -2500,7 +2645,7 @@
             const finalClient = round10(Math.max(0, subtotalClient - discountRub));
             const totalZakup = Math.round(zm + ec);
             const curPipeSpec = document.getElementById('pipeSpecSelect').value || '1/4_3/8';
-            const curRoutePrice = PIPE_ROUTE_PRICES[curPipeSpec] || 600;
+            const curRoutePrice = curPipeSpec === 'none' ? 0 : (PIPE_ROUTE_PRICES[curPipeSpec] !== undefined ? PIPE_ROUTE_PRICES[curPipeSpec] : 600);
             return {
                 mult: parseFloat(document.getElementById('modelMultiplier').value) || 1.0,
                 routePrice: curRoutePrice,
@@ -2741,13 +2886,29 @@
 
             let rowsHtml = '';
             let idx = 1;
+            const msEqDocLines = getMultiSplitEquipmentLines();
+            const msDocLines = getMultiSplitLines();
+            const msEqDocSum = round10(msEqDocLines.reduce((s, l) => s + l.sum, 0));
+            const msBoundActive = (msEqDocLines.length > 0 || msDocLines.length > 0) && units.some(u => isMultiSplitBoundToUnit(u));
             units.forEach((u, uIdx) => {
                 const ut = computeUnitTotals(u);
+                const isBound = isMultiSplitBoundToUnit(u);
+                const uDisplayTotal = isBound ? round10(ut.totalClient + msEqDocSum + t.multiWork) : ut.totalClient;
                 if (units.length > 1) {
-                    rowsHtml += `<tr style="background:#eef2f7; color:#0f172a; font-weight:700;"><td colspan="5" style="border:1px solid #cbd5e1; border-left:4px solid #0284c7; padding:7px 10px;">Система ${uIdx + 1}: ${u.title}</td><td style="border:1px solid #cbd5e1; padding:7px 10px; text-align:right; white-space:nowrap;">${ut.totalClient.toLocaleString('ru-RU')} ₽</td></tr>`;
+                    rowsHtml += `<tr style="background:#eef2f7; color:#0f172a; font-weight:700;"><td colspan="5" style="border:1px solid #cbd5e1; border-left:4px solid #0284c7; padding:7px 10px;">Система ${uIdx + 1}: ${u.title}</td><td style="border:1px solid #cbd5e1; padding:7px 10px; text-align:right; white-space:nowrap;">${uDisplayTotal.toLocaleString('ru-RU')} ₽</td></tr>`;
                 }
                 if (u.eqName || ut.eqRetail > 0) {
                     rowsHtml += `<tr style="background:#ffffff;"><td style="border:1px solid #cbd5e1; padding:6px; text-align:center; color:#64748b;">${idx++}</td><td style="border:1px solid #cbd5e1; padding:6px 10px; font-weight:600; color:#0f172a;">${u.eqName || 'Климатическое оборудование'}</td><td style="border:1px solid #cbd5e1; padding:6px; text-align:center; color:#475569;">компл</td><td style="border:1px solid #cbd5e1; padding:6px; text-align:center; font-weight:500;">1</td><td style="border:1px solid #cbd5e1; padding:6px 10px; text-align:right; white-space:nowrap;">${ut.eqRetail.toLocaleString('ru-RU')}</td><td style="border:1px solid #cbd5e1; padding:6px 10px; text-align:right; font-weight:600; white-space:nowrap;">${ut.eqRetail.toLocaleString('ru-RU')}</td></tr>`;
+                }
+                if (isBound && msEqDocLines.length) {
+                    msEqDocLines.forEach(l => {
+                        rowsHtml += `<tr style="background:${idx % 2 === 0 ? '#f8fafc' : '#ffffff'};"><td style="border:1px solid #cbd5e1; padding:6px; text-align:center; color:#64748b;">${idx++}</td><td style="border:1px solid #cbd5e1; padding:6px 10px; font-weight:600; color:#0f172a;">${l.name}</td><td style="border:1px solid #cbd5e1; padding:6px; text-align:center; color:#475569;">${l.unit}</td><td style="border:1px solid #cbd5e1; padding:6px; text-align:center; font-weight:500;">${l.qty}</td><td style="border:1px solid #cbd5e1; padding:6px 10px; text-align:right; white-space:nowrap;">${l.price.toLocaleString('ru-RU')}</td><td style="border:1px solid #cbd5e1; padding:6px 10px; text-align:right; font-weight:600; color:#0f172a; white-space:nowrap;">${l.sum.toLocaleString('ru-RU')}</td></tr>`;
+                    });
+                }
+                if (isBound && msDocLines.length) {
+                    msDocLines.forEach(l => {
+                        rowsHtml += `<tr style="background:${idx % 2 === 0 ? '#f8fafc' : '#ffffff'};"><td style="border:1px solid #cbd5e1; padding:6px; text-align:center; color:#64748b;">${idx++}</td><td style="border:1px solid #cbd5e1; padding:6px 10px; color:#1e293b;">${l.name}</td><td style="border:1px solid #cbd5e1; padding:6px; text-align:center; color:#475569;">${l.unit}</td><td style="border:1px solid #cbd5e1; padding:6px; text-align:center; font-weight:500;">${l.qty}</td><td style="border:1px solid #cbd5e1; padding:6px 10px; text-align:right; white-space:nowrap;">${l.price.toLocaleString('ru-RU')}</td><td style="border:1px solid #cbd5e1; padding:6px 10px; text-align:right; font-weight:600; color:#0f172a; white-space:nowrap;">${l.sum.toLocaleString('ru-RU')}</td></tr>`;
+                    });
                 }
                 items.forEach(item => {
                     const q = (u.quantities && u.quantities[item.id]) ? u.quantities[item.id] : 0; if (q <= 0) return;
@@ -2756,11 +2917,16 @@
                     rowsHtml += `<tr style="background:${idx % 2 === 0 ? '#f8fafc' : '#ffffff'};"><td style="border:1px solid #cbd5e1; padding:6px; text-align:center; color:#64748b;">${idx++}</td><td style="border:1px solid #cbd5e1; padding:6px 10px; color:#1e293b;">${item.name}</td><td style="border:1px solid #cbd5e1; padding:6px; text-align:center; color:#475569;">${item.unit}</td><td style="border:1px solid #cbd5e1; padding:6px; text-align:center; font-weight:500;">${q}</td><td style="border:1px solid #cbd5e1; padding:6px 10px; text-align:right; white-space:nowrap;">${unitPrice.toLocaleString('ru-RU')}</td><td style="border:1px solid #cbd5e1; padding:6px 10px; text-align:right; font-weight:600; color:#0f172a; white-space:nowrap;">${rowSum.toLocaleString('ru-RU')}</td></tr>`;
                 });
             });
-            const msDocLines = getMultiSplitLines();
-            if (msDocLines.length) {
+            if (!msBoundActive && msEqDocLines.length) {
+                rowsHtml += `<tr style="background:#eef2f7; color:#0f172a; font-weight:700;"><td colspan="5" style="border:1px solid #cbd5e1; border-left:4px solid #0284c7; padding:7px 10px;">Оборудование (мульти-сплит)</td><td style="border:1px solid #cbd5e1; padding:7px 10px; text-align:right; white-space:nowrap;">${msEqDocSum.toLocaleString('ru-RU')} ₽</td></tr>`;
+                msEqDocLines.forEach(l => {
+                    rowsHtml += `<tr style="background:${idx % 2 === 0 ? '#f8fafc' : '#ffffff'};"><td style="border:1px solid #cbd5e1; padding:6px; text-align:center; color:#64748b;">${idx++}</td><td style="border:1px solid #cbd5e1; padding:6px 10px; font-weight:600; color:#0f172a;">${l.name}</td><td style="border:1px solid #cbd5e1; padding:6px; text-align:center; color:#475569;">${l.unit}</td><td style="border:1px solid #cbd5e1; padding:6px; text-align:center; font-weight:500;">${l.qty}</td><td style="border:1px solid #cbd5e1; padding:6px 10px; text-align:right; white-space:nowrap;">${l.price.toLocaleString('ru-RU')}</td><td style="border:1px solid #cbd5e1; padding:6px 10px; text-align:right; font-weight:600; color:#0f172a; white-space:nowrap;">${l.sum.toLocaleString('ru-RU')}</td></tr>`;
+                });
+            }
+            if (!msBoundActive && msDocLines.length) {
                 rowsHtml += `<tr style="background:#eef2f7; color:#0f172a; font-weight:700;"><td colspan="5" style="border:1px solid #cbd5e1; border-left:4px solid #4f46e5; padding:7px 10px;">Мульти-сплит система (монтаж блоков)</td><td style="border:1px solid #cbd5e1; padding:7px 10px; text-align:right; white-space:nowrap;">${t.multiWork.toLocaleString('ru-RU')} ₽</td></tr>`;
                 msDocLines.forEach(l => {
-                    rowsHtml += `<tr style="background:${idx % 2 === 0 ? '#f8fafc' : '#ffffff'};"><td style="border:1px solid #cbd5e1; padding:6px; text-align:center; color:#64748b;">${idx++}</td><td style="border:1px solid #cbd5e1; padding:6px 10px; color:#1e293b;">${l.name} — ${l.qty} шт.</td><td style="border:1px solid #cbd5e1; padding:6px; text-align:center; color:#475569;">${l.unit}</td><td style="border:1px solid #cbd5e1; padding:6px; text-align:center; font-weight:500;">${l.qty}</td><td style="border:1px solid #cbd5e1; padding:6px 10px; text-align:right; white-space:nowrap;">${l.price.toLocaleString('ru-RU')}</td><td style="border:1px solid #cbd5e1; padding:6px 10px; text-align:right; font-weight:600; color:#0f172a; white-space:nowrap;">${l.sum.toLocaleString('ru-RU')}</td></tr>`;
+                    rowsHtml += `<tr style="background:${idx % 2 === 0 ? '#f8fafc' : '#ffffff'};"><td style="border:1px solid #cbd5e1; padding:6px; text-align:center; color:#64748b;">${idx++}</td><td style="border:1px solid #cbd5e1; padding:6px 10px; color:#1e293b;">${l.name}</td><td style="border:1px solid #cbd5e1; padding:6px; text-align:center; color:#475569;">${l.unit}</td><td style="border:1px solid #cbd5e1; padding:6px; text-align:center; font-weight:500;">${l.qty}</td><td style="border:1px solid #cbd5e1; padding:6px 10px; text-align:right; white-space:nowrap;">${l.price.toLocaleString('ru-RU')}</td><td style="border:1px solid #cbd5e1; padding:6px 10px; text-align:right; font-weight:600; color:#0f172a; white-space:nowrap;">${l.sum.toLocaleString('ru-RU')}</td></tr>`;
                 });
             }
 
@@ -2825,10 +2991,19 @@
             </div>`;
         }
 
-        let actWarrantyMonths = 12;
+        let actWarrantyMonths = '12';
+        let actEqWarrantyMonths = 'none';
 
         function setActWarrantyMonths(months) {
-            actWarrantyMonths = parseInt(months, 10) || 12;
+            actWarrantyMonths = String(months || 'none');
+            const modal = document.getElementById('previewModal');
+            if (modal && !modal.classList.contains('hidden') && currentPreviewMode === 'act') {
+                switchPreviewMode('act');
+            }
+        }
+
+        function setActEqWarrantyMonths(months) {
+            actEqWarrantyMonths = String(months || 'none');
             const modal = document.getElementById('previewModal');
             if (modal && !modal.classList.contains('hidden') && currentPreviewMode === 'act') {
                 switchPreviewMode('act');
@@ -2927,13 +3102,13 @@
                     <tbody>${rowsHtml}</tbody>
                 </table>
 
-                <div style="background:#ecfdf5; border:1px solid #6ee7b7; border-left:4px solid #059669; border-radius:4px; padding:10px 12px; margin-bottom:14px; page-break-inside:avoid;">
-                    <div style="font-weight:700; color:#065f46; text-transform:uppercase; font-size:11px; margin-bottom:4px;">ГАРАНТИЙНЫЙ ТАЛОН НА МОНТАЖНЫЕ РАБОТЫ</div>
+                ${(actWarrantyMonths !== 'none' || actEqWarrantyMonths !== 'none') ? `<div style="background:#ecfdf5; border:1px solid #6ee7b7; border-left:4px solid #059669; border-radius:4px; padding:10px 12px; margin-bottom:14px; page-break-inside:avoid;">
+                    <div style="font-weight:700; color:#065f46; text-transform:uppercase; font-size:11px; margin-bottom:4px;">ГАРАНТИЙНЫЙ ТАЛОН</div>
                     <div style="color:#0f172a; font-size:11.5px; line-height:1.45;">
-                        • <b>Дата монтажа и запуска:</b> ${today} &nbsp;&nbsp;|&nbsp;&nbsp; <b>Гарантийный срок:</b> ${actWarrantyMonths} мес.<br>
+                        • <b>Дата монтажа и запуска:</b> ${today}${actWarrantyMonths !== 'none' ? ` &nbsp;&nbsp;|&nbsp;&nbsp; <b>Гарантия на работы:</b> ${actWarrantyMonths} мес.` : ''}${actEqWarrantyMonths !== 'none' ? ` &nbsp;&nbsp;|&nbsp;&nbsp; <b>Гарантия на оборудование:</b> ${actEqWarrantyMonths} мес.` : ''}<br>
                         • Работы выполнены в полном объёме. Климатическое оборудование проверено во всех рабочих режимах в присутствии Заказчика. Претензий к качеству, герметичности и внешнему виду Заказчик не имеет.
                     </div>
-                </div>
+                </div>` : ''}
 
                 <table style="width:100%; border-collapse:collapse; margin-top:14px; font-size:12px; page-break-inside:avoid;">
                     <tr>
@@ -2963,7 +3138,8 @@
             if (cl) txt += `👤 Заказчик: ${cl}\n`;
             if (ph) txt += `📞 Тел.: ${ph}\n`;
             txt += `\n💰 ИТОГО ПО АКТУ: ${t.finalClient.toLocaleString('ru-RU')} ₽\n`;
-            txt += `🛡 Гарантия на монтажные работы: ${actWarrantyMonths} мес. с ${today}.\n`;
+            if (actWarrantyMonths !== 'none') txt += `🛡 Гарантия на монтажные работы: ${actWarrantyMonths} мес. с ${today}.\n`;
+            if (actEqWarrantyMonths !== 'none') txt += `🛡 Гарантия на оборудование: ${actEqWarrantyMonths} мес. с ${today}.\n`;
             txt += `Тел. мастера: ${ORG_DETAILS.phone}`;
             return txt;
         }
@@ -3659,17 +3835,22 @@
                 y += 72;
 
                 // Гарантийный талон
-                const gText = `Дата монтажа и запуска: ${today}   |   Гарантийный срок: ${actWarrantyMonths} мес.   Работы выполнены в полном объёме, оборудование проверено во всех режимах в присутствии Заказчика. Претензий к качеству, герметичности и внешнему виду Заказчик не имеет.`;
-                page.ctx.font = `400 19px ${FONT_FAMILY}`;
-                const gLines = wrapCanvasLines(page.ctx, gText, CW - 40);
-                const gH = 44 + gLines.length * 26 + 16;
-                drawCellBox(M, y, CW, gH, '#ecfdf5', '#6ee7b7');
-                page.ctx.fillStyle = '#059669'; page.ctx.fillRect(M, y, 6, gH);
-                page.ctx.fillStyle = '#065f46'; page.ctx.font = `700 18px ${FONT_FAMILY}`; page.ctx.textAlign = 'left';
-                page.ctx.fillText('ГАРАНТИЙНЫЙ ТАЛОН НА МОНТАЖНЫЕ РАБОТЫ', M + 18, y + 24);
-                page.ctx.fillStyle = '#0f172a'; page.ctx.font = `400 19px ${FONT_FAMILY}`;
-                gLines.forEach((ln, li) => page.ctx.fillText(ln, M + 18, y + 52 + li * 26));
-                y += gH + 34;
+                if (actWarrantyMonths !== 'none' || actEqWarrantyMonths !== 'none') {
+                    const gParts = [`Дата монтажа и запуска: ${today}`];
+                    if (actWarrantyMonths !== 'none') gParts.push(`Гарантия на работы: ${actWarrantyMonths} мес.`);
+                    if (actEqWarrantyMonths !== 'none') gParts.push(`Гарантия на оборудование: ${actEqWarrantyMonths} мес.`);
+                    const gText = `${gParts.join('   |   ')}   Работы выполнены в полном объёме, оборудование проверено во всех режимах в присутствии Заказчика. Претензий к качеству, герметичности и внешнему виду Заказчик не имеет.`;
+                    page.ctx.font = `400 19px ${FONT_FAMILY}`;
+                    const gLines = wrapCanvasLines(page.ctx, gText, CW - 40);
+                    const gH = 44 + gLines.length * 26 + 16;
+                    drawCellBox(M, y, CW, gH, '#ecfdf5', '#6ee7b7');
+                    page.ctx.fillStyle = '#059669'; page.ctx.fillRect(M, y, 6, gH);
+                    page.ctx.fillStyle = '#065f46'; page.ctx.font = `700 18px ${FONT_FAMILY}`; page.ctx.textAlign = 'left';
+                    page.ctx.fillText('ГАРАНТИЙНЫЙ ТАЛОН', M + 18, y + 24);
+                    page.ctx.fillStyle = '#0f172a'; page.ctx.font = `400 19px ${FONT_FAMILY}`;
+                    gLines.forEach((ln, li) => page.ctx.fillText(ln, M + 18, y + 52 + li * 26));
+                    y += gH + 34;
+                }
 
                 // Подписи сторон
                 const sigW = Math.floor(CW / 2) - 24;
@@ -3741,50 +3922,12 @@
                 drawEstimateHeader();
 
                 let idx = 1;
-                units.forEach(u => {
-                    const ut = computeUnitTotals(u);
-                    if (units.length > 1) {
-                        ensureSpace(44, drawEstimateHeader);
-                        const leftW = cols[0] + cols[1] + cols[2] + cols[3] + cols[4];
-                        drawCellBox(M, y, leftW, 44, '#e2e8f0');
-                        drawCellBox(M + leftW, y, cols[5], 44, '#e2e8f0');
-                        page.ctx.fillStyle = '#0f172a';
-                        page.ctx.font = `700 22px ${FONT_FAMILY}`;
-                        page.ctx.textAlign = 'left';
-                        page.ctx.fillText(`Система: ${u.title}`, M + 14, y + 22);
-                        page.ctx.textAlign = 'right';
-                        page.ctx.fillText(`${ut.totalClient.toLocaleString('ru-RU')} ₽`, M + CW - 14, y + 22);
-                        y += 44;
-                    }
+                const msEqPdfLines = getMultiSplitEquipmentLines();
+                const msPdfLines = getMultiSplitLines();
+                const msEqPdfSum = round10(msEqPdfLines.reduce((s, l) => s + l.sum, 0));
+                const msPdfBoundActive = (msEqPdfLines.length > 0 || msPdfLines.length > 0) && units.some(u => isMultiSplitBoundToUnit(u));
 
-                    const rowsToDraw = [];
-                    if (u.eqName || ut.eqRetail > 0) {
-                        rowsToDraw.push({
-                            idx: idx++,
-                            name: u.eqName || 'Климатическое оборудование',
-                            unit: 'компл',
-                            qty: '1',
-                            price: ut.eqRetail.toLocaleString('ru-RU'),
-                            sum: ut.eqRetail.toLocaleString('ru-RU'),
-                            bold: true
-                        });
-                    }
-                    items.forEach(item => {
-                        const q = (u.quantities && u.quantities[item.id]) ? u.quantities[item.id] : 0;
-                        if (q <= 0) return;
-                        const unitPrice = getItemEffectiveUnitPrice(item, ut.mult, ut.pipeSpec);
-                        const rowSum = round10(unitPrice * q);
-                        rowsToDraw.push({
-                            idx: idx++,
-                            name: item.name,
-                            unit: item.unit,
-                            qty: String(q),
-                            price: unitPrice.toLocaleString('ru-RU'),
-                            sum: rowSum.toLocaleString('ru-RU'),
-                            bold: false
-                        });
-                    });
-
+                function drawPdfEstimateRows(rowsToDraw) {
                     rowsToDraw.forEach((r, ri) => {
                         page.ctx.font = `${r.bold ? '600' : '400'} 21px ${FONT_FAMILY}`;
                         const lines = wrapCanvasLines(page.ctx, r.name, cols[1] - 28);
@@ -3832,7 +3975,127 @@
 
                         y += rowH;
                     });
+                }
+
+                units.forEach(u => {
+                    const ut = computeUnitTotals(u);
+                    const isBound = isMultiSplitBoundToUnit(u);
+                    const uDisplayTotal = isBound ? round10(ut.totalClient + msEqPdfSum + t.multiWork) : ut.totalClient;
+                    if (units.length > 1) {
+                        ensureSpace(44, drawEstimateHeader);
+                        const leftW = cols[0] + cols[1] + cols[2] + cols[3] + cols[4];
+                        drawCellBox(M, y, leftW, 44, '#e2e8f0');
+                        drawCellBox(M + leftW, y, cols[5], 44, '#e2e8f0');
+                        page.ctx.fillStyle = '#0f172a';
+                        page.ctx.font = `700 22px ${FONT_FAMILY}`;
+                        page.ctx.textAlign = 'left';
+                        page.ctx.fillText(`Система: ${u.title}`, M + 14, y + 22);
+                        page.ctx.textAlign = 'right';
+                        page.ctx.fillText(`${uDisplayTotal.toLocaleString('ru-RU')} ₽`, M + CW - 14, y + 22);
+                        y += 44;
+                    }
+
+                    const rowsToDraw = [];
+                    if (u.eqName || ut.eqRetail > 0) {
+                        rowsToDraw.push({
+                            idx: idx++,
+                            name: u.eqName || 'Климатическое оборудование',
+                            unit: 'компл',
+                            qty: '1',
+                            price: ut.eqRetail.toLocaleString('ru-RU'),
+                            sum: ut.eqRetail.toLocaleString('ru-RU'),
+                            bold: true
+                        });
+                    }
+                    if (isBound && msEqPdfLines.length) {
+                        msEqPdfLines.forEach(l => {
+                            rowsToDraw.push({
+                                idx: idx++,
+                                name: l.name,
+                                unit: l.unit,
+                                qty: String(l.qty),
+                                price: l.price.toLocaleString('ru-RU'),
+                                sum: l.sum.toLocaleString('ru-RU'),
+                                bold: true
+                            });
+                        });
+                    }
+                    if (isBound && msPdfLines.length) {
+                        msPdfLines.forEach(l => {
+                            rowsToDraw.push({
+                                idx: idx++,
+                                name: l.name,
+                                unit: l.unit,
+                                qty: String(l.qty),
+                                price: l.price.toLocaleString('ru-RU'),
+                                sum: l.sum.toLocaleString('ru-RU'),
+                                bold: false
+                            });
+                        });
+                    }
+                    items.forEach(item => {
+                        const q = (u.quantities && u.quantities[item.id]) ? u.quantities[item.id] : 0;
+                        if (q <= 0) return;
+                        const unitPrice = getItemEffectiveUnitPrice(item, ut.mult, ut.pipeSpec);
+                        const rowSum = round10(unitPrice * q);
+                        rowsToDraw.push({
+                            idx: idx++,
+                            name: item.name,
+                            unit: item.unit,
+                            qty: String(q),
+                            price: unitPrice.toLocaleString('ru-RU'),
+                            sum: rowSum.toLocaleString('ru-RU'),
+                            bold: false
+                        });
+                    });
+                    drawPdfEstimateRows(rowsToDraw);
                 });
+
+                if (!msPdfBoundActive && msEqPdfLines.length) {
+                    ensureSpace(44, drawEstimateHeader);
+                    const leftW = cols[0] + cols[1] + cols[2] + cols[3] + cols[4];
+                    drawCellBox(M, y, leftW, 44, '#e2e8f0');
+                    drawCellBox(M + leftW, y, cols[5], 44, '#e2e8f0');
+                    page.ctx.fillStyle = '#0f172a';
+                    page.ctx.font = `700 22px ${FONT_FAMILY}`;
+                    page.ctx.textAlign = 'left';
+                    page.ctx.fillText('Оборудование (мульти-сплит)', M + 14, y + 22);
+                    page.ctx.textAlign = 'right';
+                    page.ctx.fillText(`${msEqPdfSum.toLocaleString('ru-RU')} ₽`, M + CW - 14, y + 22);
+                    y += 44;
+                    drawPdfEstimateRows(msEqPdfLines.map(l => ({
+                        idx: idx++,
+                        name: l.name,
+                        unit: l.unit,
+                        qty: String(l.qty),
+                        price: l.price.toLocaleString('ru-RU'),
+                        sum: l.sum.toLocaleString('ru-RU'),
+                        bold: true
+                    })));
+                }
+
+                if (!msPdfBoundActive && msPdfLines.length) {
+                    ensureSpace(44, drawEstimateHeader);
+                    const leftW = cols[0] + cols[1] + cols[2] + cols[3] + cols[4];
+                    drawCellBox(M, y, leftW, 44, '#e2e8f0');
+                    drawCellBox(M + leftW, y, cols[5], 44, '#e2e8f0');
+                    page.ctx.fillStyle = '#0f172a';
+                    page.ctx.font = `700 22px ${FONT_FAMILY}`;
+                    page.ctx.textAlign = 'left';
+                    page.ctx.fillText('Мульти-сплит система (монтаж блоков)', M + 14, y + 22);
+                    page.ctx.textAlign = 'right';
+                    page.ctx.fillText(`${t.multiWork.toLocaleString('ru-RU')} ₽`, M + CW - 14, y + 22);
+                    y += 44;
+                    drawPdfEstimateRows(msPdfLines.map(l => ({
+                        idx: idx++,
+                        name: l.name,
+                        unit: l.unit,
+                        qty: String(l.qty),
+                        price: l.price.toLocaleString('ru-RU'),
+                        sum: l.sum.toLocaleString('ru-RU'),
+                        bold: false
+                    })));
+                }
 
                 // Итоговый двухколоночный блок (Примечание слева + Сводка и ИТОГО справа)
                 const summaryLinesCount = 2 + (t.eqRetail > 0 ? 1 : 0) + (t.discountRub > 0 ? 1 : 0);
@@ -3989,10 +4252,24 @@
             if (cl) text += `👤 Заказчик: ${cl}\n`;
             if (ph) text += `📞 Телефон: ${ph}\n`;
             text += `\n`;
+            const msEqTextLines = getMultiSplitEquipmentLines();
+            const msTextLines = getMultiSplitLines();
+            const msEqTextSum = round10(msEqTextLines.reduce((s, l) => s + l.sum, 0));
+            const msTextBoundActive = (msEqTextLines.length > 0 || msTextLines.length > 0) && units.some(u => isMultiSplitBoundToUnit(u));
             units.forEach((u) => {
                 const ut = computeUnitTotals(u);
+                const isBound = isMultiSplitBoundToUnit(u);
+                const uDisplayTotal = isBound ? round10(ut.totalClient + msEqTextSum + t.multiWork) : ut.totalClient;
                 if (units.length > 1) text += `══════════════════════════\n🔹 ${u.title.toUpperCase()}\n`;
                 if (u.eqName || ut.eqRetail > 0) text += `📦 Оборудование: ${u.eqName || 'Сплит-система'} — ${ut.eqRetail.toLocaleString('ru-RU')} ₽\n`;
+                if (isBound && msEqTextLines.length) {
+                    text += `📦 Оборудование (мульти-сплит) (${msEqTextSum.toLocaleString('ru-RU')} ₽):\n`;
+                    msEqTextLines.forEach(l => { text += `  • ${l.name} — ${l.qty} шт. × ${l.price.toLocaleString('ru-RU')} ₽ = ${l.sum.toLocaleString('ru-RU')} ₽\n`; });
+                }
+                if (isBound && msTextLines.length) {
+                    text += `🧩 Монтаж мульти-сплит (${t.multiWork.toLocaleString('ru-RU')} ₽):\n`;
+                    msTextLines.forEach(l => { text += `  • ${l.name} — ${l.qty} шт. × ${l.price.toLocaleString('ru-RU')} ₽ = ${l.sum.toLocaleString('ru-RU')} ₽\n`; });
+                }
                 let workLines = [], matLines = [];
                 items.forEach(item => {
                     const q = (u.quantities && u.quantities[item.id]) ? u.quantities[item.id] : 0; if (q <= 0) return;
@@ -4002,10 +4279,16 @@
                 });
                 if (workLines.length) text += `🛠 Работы (${ut.clientWork.toLocaleString('ru-RU')} ₽):\n` + workLines.join('\n') + `\n`;
                 if (matLines.length) text += `🔩 Материалы (${ut.clientMat.toLocaleString('ru-RU')} ₽):\n` + matLines.join('\n') + `\n`;
-                if (units.length > 1) text += `Итого по системе: ${ut.totalClient.toLocaleString('ru-RU')} ₽\n\n`;
+                if (units.length > 1) text += `Итого по системе: ${uDisplayTotal.toLocaleString('ru-RU')} ₽\n\n`;
             });
-            const msTextLines = getMultiSplitLines();
-            if (msTextLines.length) {
+            if (!msTextBoundActive && msEqTextLines.length) {
+                text += `══════════════════════════\n📦 ОБОРУДОВАНИЕ (МУЛЬТИ-СПЛИТ) (${msEqTextSum.toLocaleString('ru-RU')} ₽):\n`;
+                msEqTextLines.forEach(l => {
+                    text += `  • ${l.name} — ${l.qty} шт. × ${l.price.toLocaleString('ru-RU')} ₽ = ${l.sum.toLocaleString('ru-RU')} ₽\n`;
+                });
+                text += `\n`;
+            }
+            if (!msTextBoundActive && msTextLines.length) {
                 text += `══════════════════════════\n🧩 МУЛЬТИ-СПЛИТ СИСТЕМА (${t.multiWork.toLocaleString('ru-RU')} ₽):\n`;
                 msTextLines.forEach(l => {
                     text += `  • ${l.name} — ${l.qty} шт. × ${l.price.toLocaleString('ru-RU')} ₽ = ${l.sum.toLocaleString('ru-RU')} ₽\n`;
@@ -4078,11 +4361,20 @@
                             </div>
                             <div class="flex flex-wrap items-center gap-2">
                                 <label class="text-xs text-slate-300 flex items-center gap-1.5">
-                                    <span>Гарантия:</span>
+                                    <span>Работы:</span>
                                     <select onchange="setActWarrantyMonths(this.value)" class="bg-slate-950 border border-slate-700 rounded-lg px-2 py-1 text-xs font-bold text-emerald-300">
-                                        <option value="12" ${actWarrantyMonths === 12 ? 'selected' : ''}>12 мес.</option>
-                                        <option value="24" ${actWarrantyMonths === 24 ? 'selected' : ''}>24 мес.</option>
-                                        <option value="36" ${actWarrantyMonths === 36 ? 'selected' : ''}>36 мес.</option>
+                                        <option value="none" ${actWarrantyMonths === 'none' ? 'selected' : ''}>Не ставить (без гарантии)</option>
+                                        <option value="1" ${actWarrantyMonths === '1' ? 'selected' : ''}>1 мес.</option>
+                                        <option value="3" ${actWarrantyMonths === '3' ? 'selected' : ''}>3 мес.</option>
+                                        <option value="6" ${actWarrantyMonths === '6' ? 'selected' : ''}>6 мес.</option>
+                                        <option value="12" ${actWarrantyMonths === '12' ? 'selected' : ''}>12 мес.</option>
+                                    </select>
+                                </label>
+                                <label class="text-xs text-slate-300 flex items-center gap-1.5">
+                                    <span>Оборудование:</span>
+                                    <select onchange="setActEqWarrantyMonths(this.value)" class="bg-slate-950 border border-slate-700 rounded-lg px-2 py-1 text-xs font-bold text-sky-300">
+                                        <option value="none" ${actEqWarrantyMonths === 'none' ? 'selected' : ''}>Не ставить (без гарантии)</option>
+                                        <option value="36" ${actEqWarrantyMonths === '36' ? 'selected' : ''}>36 мес.</option>
                                     </select>
                                 </label>
                                 <button onclick="saveDirectPdfFile('act')" class="bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold px-3.5 py-1.5 rounded-xl transition shadow">📄 Скачать PDF</button>
