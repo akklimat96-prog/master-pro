@@ -793,7 +793,10 @@
                         <h3 class="text-lg font-extrabold text-white">📂 Архив проектов (Облако)</h3>
                         <p class="text-xs text-slate-300">Сохраняет статусы, заметки, точные цены и объёмы каждой позиции</p>
                     </div>
-                    <div class="flex items-center gap-2">
+                    <div class="flex flex-wrap items-center gap-2">
+                        <select id="historyInstallerFilter" onchange="renderHistoryList()" class="bg-slate-950 border border-slate-700 rounded-xl px-2.5 py-1.5 text-xs text-cyan-200 font-semibold focus:outline-none focus:border-cyan-400" title="Фильтр объектов по монтажнику">
+                            <option value="__all__">Все монтажники</option>
+                        </select>
                         <button onclick="syncProjectsFromCloud(true)" class="bg-slate-800 hover:bg-slate-700 text-emerald-400 text-xs font-bold px-3 py-1.5 rounded-xl border border-slate-700 transition">🔄 Обновить</button>
                         <button onclick="toggleHistoryModal()" class="text-slate-400 hover:text-white text-2xl px-2">&times;</button>
                     </div>
@@ -1913,8 +1916,28 @@
         
         function renderHistoryList() {
             const container = document.getElementById('historyListContainer');
-            if (!savedObjects.length) { container.innerHTML = `<div class="text-center py-10 text-slate-400 text-sm">В архиве пока нет сохраненных объектов.</div>`; return; }
-            container.innerHTML = savedObjects.map(obj => {
+            const filterSel = document.getElementById('historyInstallerFilter');
+            let selectedInstaller = '__all__';
+            if (filterSel) {
+                selectedInstaller = filterSel.value || '__all__';
+                const installers = Array.from(new Set(savedObjects.map(o => o.installerId).filter(Boolean))).sort();
+                filterSel.innerHTML = `<option value="__all__">Все монтажники (${savedObjects.length})</option>` +
+                    `<option value="__master__">Только мои (без метки)</option>` +
+                    installers.map(id => `<option value="${id}">👷 ${id}</option>`).join('');
+                if (selectedInstaller === '__master__' || installers.includes(selectedInstaller)) {
+                    filterSel.value = selectedInstaller;
+                } else {
+                    filterSel.value = '__all__';
+                    selectedInstaller = '__all__';
+                }
+            }
+            const visibleObjects = savedObjects.filter(obj => {
+                if (selectedInstaller === '__all__') return true;
+                if (selectedInstaller === '__master__') return !obj.installerId;
+                return obj.installerId === selectedInstaller;
+            });
+            if (!visibleObjects.length) { container.innerHTML = `<div class="text-center py-10 text-slate-400 text-sm">По выбранному фильтру пока нет сохранённых объектов.</div>`; return; }
+            container.innerHTML = visibleObjects.map(obj => {
                 let brkHtml = '';
                 if (obj.detailedBreakdown && obj.detailedBreakdown.length) {
                     brkHtml = `<div id="brk_${obj.id}" class="hidden mt-3 pt-3 border-t border-slate-800 space-y-2 text-xs">
@@ -1934,6 +1957,7 @@
                         <div class="space-y-1">
                             <div class="font-bold text-white flex flex-wrap items-center gap-2">
                                 <span>📍 ${obj.address}</span>
+                                ${obj.installerId ? `<span class="text-[10px] font-bold px-2 py-0.5 rounded-md bg-cyan-500/20 text-cyan-200 border border-cyan-400/40">👷 ${obj.installerId}</span>` : ''}
                                 ${getStatusBadgeHtml(obj.status)}
                                 <span class="text-xs text-slate-400 font-normal">(${obj.date})</span>
                             </div>
@@ -1971,7 +1995,7 @@
             document.getElementById('discountVal').value = obj.discountVal || 0;
             document.getElementById('discountType').value = obj.discountType || 'rub';
 
-            if (obj.customPrices) {
+            if (obj.customPrices && !obj.installerId) {
                 items.forEach(it => {
                     if (obj.customPrices[it.id]) {
                         it.retail = obj.customPrices[it.id].retail;
