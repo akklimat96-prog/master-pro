@@ -432,7 +432,7 @@
                             <div class="sm:col-span-3">
                                 <label class="block text-xs font-bold text-amber-400 mb-1.5 whitespace-nowrap">🟠 2. Труба трассы</label>
                                 <select id="pipeSpecSelect" onchange="onUnitMetaChange()" class="pro-input w-full h-11 rounded-xl px-2.5 text-xs sm:text-sm font-semibold">
-                                    <option value="none">— Не выбрано (без трубы) —</option>
+                                    <option value="none">— Не выбрано (без трубы, монтаж 600 ₽/м) —</option>
                                     <option value="1/4_3/8">1/4 + 3/8 (600 ₽/м)</option>
                                     <option value="1/4_1/2">1/4 + 1/2 (670 ₽/м)</option>
                                     <option value="1/4_5/8">1/4 + 5/8 (710 ₽/м)</option>
@@ -1228,7 +1228,7 @@
         ];
 
         const PIPE_ROUTE_PRICES = {
-            'none': 0,
+            'none': 600,
             '1/4_3/8': 600,
             '1/4_1/2': 670,
             '1/4_5/8': 710,
@@ -1238,7 +1238,7 @@
         };
 
         const PIPE_ROUTE_MULTS = {
-            'none': 0,
+            'none': 1.0,
             '1/4_3/8': 1.0,
             '1/4_1/2': 670 / 600,
             '1/4_5/8': 710 / 600,
@@ -1644,7 +1644,8 @@
         function getItemEffectiveUnitPrice(item, unitMult, pipeSpec) {
             if (item.cat === 'work') {
                 if (item.id === 'w_route' || item.isRouteWork) {
-                    if (pipeSpec === 'none') return 0;
+                    if (item._manualRoutePrice) return round10(Math.max(0, item.retail || 0));
+                    if (pipeSpec === 'none') return 600;
                     return round10(PIPE_ROUTE_PRICES[pipeSpec] !== undefined ? PIPE_ROUTE_PRICES[pipeSpec] : 600);
                 }
                 if (item.id === 'w_in_unit' || item.id === 'w_out_unit' || item.id === 'w_stage2_call') {
@@ -2612,7 +2613,7 @@
         function computeUnitTotals(u) {
             const mult = parseFloat(u.mult) || 1.0;
             const pipeSpec = u.pipeSpec || '1/4_3/8';
-            const routePrice = pipeSpec === 'none' ? 0 : (PIPE_ROUTE_PRICES[pipeSpec] !== undefined ? PIPE_ROUTE_PRICES[pipeSpec] : 600);
+            const routePrice = pipeSpec === 'none' ? 600 : (PIPE_ROUTE_PRICES[pipeSpec] !== undefined ? PIPE_ROUTE_PRICES[pipeSpec] : 600);
             const eqCost = parseFloat(u.eqCost) || 0;
             const eqRetail = round10(parseFloat(u.eqRetail) || 0);
             let clientWork = 0, clientMat = 0, zakupMat = 0, rashodkaMat = 0;
@@ -2666,7 +2667,7 @@
             const finalClient = round10(Math.max(0, subtotalClient - discountRub));
             const totalZakup = Math.round(zm + ec);
             const curPipeSpec = document.getElementById('pipeSpecSelect').value || '1/4_3/8';
-            const curRoutePrice = curPipeSpec === 'none' ? 0 : (PIPE_ROUTE_PRICES[curPipeSpec] !== undefined ? PIPE_ROUTE_PRICES[curPipeSpec] : 600);
+            const curRoutePrice = curPipeSpec === 'none' ? 600 : (PIPE_ROUTE_PRICES[curPipeSpec] !== undefined ? PIPE_ROUTE_PRICES[curPipeSpec] : 600);
             return {
                 mult: parseFloat(document.getElementById('modelMultiplier').value) || 1.0,
                 routePrice: curRoutePrice,
