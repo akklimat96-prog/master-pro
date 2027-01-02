@@ -242,6 +242,10 @@
         }
         .print-only { display: none; }
     </style>
+    <style>
+        @keyframes emojiPop { 0%, 100% { transform: scale(1) rotate(0deg); } 50% { transform: scale(1.2) rotate(-6deg); } }
+        .emoji-anim:hover { animation: emojiPop 0.6s ease-in-out infinite; }
+    </style>
 </head>
 <body class="text-slate-100 min-h-screen pb-16 selection:bg-cyan-500 selection:text-white">
 
@@ -327,9 +331,6 @@
                     <button onclick="toggleEditPrices()" id="btnEditPrices" class="text-xs sm:text-sm px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-white font-medium border border-slate-600 transition flex items-center gap-1.5">
                         <span>✏️ Прайс</span>
                     </button>
-                    <button onclick="lockAppScreen()" class="text-xs px-2.5 py-2 rounded-xl bg-slate-900 hover:bg-cyan-950 text-cyan-200 border border-cyan-800/60 transition flex items-center gap-1" title="Заблокировать калькулятор">
-                        <span>🔒</span>
-                    </button>
                     <button onclick="openChatModal()" class="text-xs sm:text-sm px-3 py-2 rounded-xl bg-sky-600 hover:bg-sky-500 text-white font-semibold transition flex items-center gap-1.5 shadow-lg shadow-sky-600/20" title="Общий чат мастеров">
                         <span>💬 Чат</span>
                         <span id="chatUnreadBadge" class="hidden bg-rose-500 text-white px-1.5 py-0.5 rounded-full text-[10px] font-extrabold leading-none">0</span>
@@ -338,8 +339,15 @@
                         <span>💡 Отзывы</span>
                         <span id="feedbackUnreadBadge" class="hidden bg-amber-500 text-slate-950 px-1.5 py-0.5 rounded-full text-[10px] font-extrabold leading-none">0</span>
                     </button>
+                    <button onclick="openProfilesModal()" class="text-xs sm:text-sm px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-emerald-300 font-semibold border border-emerald-500/30 transition flex items-center gap-1.5" title="Зарегистрированные профили монтажников и статус онлайн">
+                        <span>👷 Профили</span>
+                        <span id="profilesCountBadge" class="bg-emerald-950 text-emerald-300 px-1.5 py-0.5 rounded-full text-[10px] font-extrabold leading-none border border-emerald-500/30">0</span>
+                    </button>
                     <button onclick="resetDefaultPrices()" class="text-xs px-2.5 py-2 rounded-xl bg-slate-900 hover:bg-rose-950 text-slate-300 hover:text-rose-200 border border-slate-700 transition" title="Вернуть сохранённый эталон или очистить смету">
                         🔄 Сброс
+                    </button>
+                    <button onclick="lockAppScreen()" class="text-xs px-2.5 py-2 rounded-xl bg-slate-900 hover:bg-cyan-950 text-cyan-200 border border-cyan-800/60 transition flex items-center gap-1" title="Заблокировать калькулятор">
+                        <span>🔒</span>
                     </button>
                 </div>
             </div>
@@ -367,6 +375,22 @@
                     <input id="chatInput" type="text" maxlength="500" placeholder="Напишите сообщение..." class="pro-input flex-1 rounded-xl px-3 py-2 text-xs sm:text-sm" autocomplete="off">
                     <button type="submit" id="chatSendBtn" class="bg-sky-600 hover:bg-sky-500 text-white text-xs sm:text-sm font-bold px-4 py-2 rounded-xl transition shrink-0">Отправить</button>
                 </form>
+            </div>
+        </div>
+
+        <!-- Модальное окно: Профили монтажников -->
+        <div id="profilesModal" class="hidden fixed inset-0 z-50 bg-slate-950/80 backdrop-blur-sm flex items-center justify-center p-3">
+            <div class="w-full max-w-md bg-slate-900 border border-emerald-500/40 rounded-2xl shadow-2xl overflow-hidden flex flex-col max-h-[85vh]">
+                <div class="px-4 py-3 bg-slate-950 border-b border-slate-800 flex items-center justify-between">
+                    <div>
+                        <div class="text-sm font-extrabold text-emerald-300">👷 Профили монтажников</div>
+                        <div id="profilesOnlineSummary" class="text-[11px] text-slate-400">Зелёная точка — онлайн (последние 3 мин.)</div>
+                    </div>
+                    <button type="button" onclick="closeProfilesModal()" class="text-slate-400 hover:text-white text-lg font-bold px-2">✕</button>
+                </div>
+                <div id="profilesListBox" class="flex-1 overflow-y-auto p-3 space-y-2 min-h-[200px] bg-slate-950/60">
+                    <div class="text-center text-xs text-slate-500 py-8">Загрузка...</div>
+                </div>
             </div>
         </div>
 
@@ -4592,7 +4616,31 @@
         const MASTER_CHAT_SOUND_KEY = 'master_chat_sound_v1';
         const MASTER_FB_LAST_READ_KEY = 'master_feedback_last_read_v1';
         const MASTER_CHAT_SENDER = 'Алексей';
-        const CHAT_EMOJIS = ['❄️','💨','🌡️','💧','⚡','🔧','🔨','🛠️','🪛','🪜','🧱','📏','🧰','🔌','🧊','🔥','🚗','📦','💰','👍','🤝','💪','👌','😂','😅','🤔','😱','🙏'];
+        const CHAT_EMOJIS = [
+            { em: '❄️', label: 'Снежинка / охлаждение' }, { em: '💨', label: 'Поток воздуха' }, { em: '🌡️', label: 'Температура' }, { em: '💧', label: 'Конденсат / дренаж' },
+            { em: '⚡', label: 'Электрика / напряжение' }, { em: '🔧', label: 'Гаечный ключ' }, { em: '🔨', label: 'Молоток' }, { em: '🛠️', label: 'Инструменты / ремонт' },
+            { em: '🪛', label: 'Отвёртка' }, { em: '🪜', label: 'Стремянка / лестница' }, { em: '🧱', label: 'Стена / кирпич' }, { em: '📏', label: 'Линейка / замер' },
+            { em: '🧰', label: 'Ящик с инструментами' }, { em: '🔌', label: 'Вилка / подключение' }, { em: '🧊', label: 'Лёд / обмерзание' }, { em: '🔥', label: 'Обогрев / жарко' },
+            { em: '🚗', label: 'Выезд / дорога' }, { em: '📦', label: 'Оборудование / коробка' }, { em: '💰', label: 'Оплата / деньги' }, { em: '👍', label: 'Отлично / ок' },
+            { em: '🤝', label: 'Договорились' }, { em: '💪', label: 'Сделано / мощно' }, { em: '👌', label: 'Хорошо / норма' }, { em: '😂', label: 'Смешно' },
+            { em: '😅', label: 'Неловко / фух' }, { em: '🤔', label: 'Думаю / вопрос' }, { em: '😱', label: 'Шок / жесть' }, { em: '🙏', label: 'Спасибо / пожалуйста' }
+        ];
+        const HVAC_STICKERS = [
+            { code: '[вн.блок]', title: 'Внутренний блок', svg: '<svg viewBox="0 0 28 18" class="inline-block w-7 h-4 align-middle"><rect x="1" y="2" width="26" height="14" rx="3" fill="#e0f2fe" stroke="#0284c7" stroke-width="1.5"/><line x1="4" y1="12" x2="24" y2="12" stroke="#0284c7" stroke-width="1.5"/><circle cx="22" cy="6" r="1.3" fill="#10b981"><animate attributeName="opacity" values="1;0.2;1" dur="1.6s" repeatCount="indefinite"/></circle></svg>' },
+            { code: '[нар.блок]', title: 'Наружный блок', svg: '<svg viewBox="0 0 28 20" class="inline-block w-7 h-5 align-middle"><rect x="1" y="1" width="26" height="18" rx="2" fill="#cbd5e1" stroke="#334155" stroke-width="1.5"/><circle cx="11" cy="10" r="6" fill="#0f172a"/><g><animateTransform attributeName="transform" type="rotate" from="0 11 10" to="360 11 10" dur="1.5s" repeatCount="indefinite"/><path d="M11 10L11 5M11 10L15 13M11 10L7 13" stroke="#38bdf8" stroke-width="1.5" stroke-linecap="round"/></g><line x1="20" y1="6" x2="24" y2="6" stroke="#475569" stroke-width="1.2"/><line x1="20" y1="10" x2="24" y2="10" stroke="#475569" stroke-width="1.2"/><line x1="20" y1="14" x2="24" y2="14" stroke="#475569" stroke-width="1.2"/></svg>' },
+            { code: '[бухта]', title: 'Медная труба (бухта)', svg: '<svg viewBox="0 0 24 24" class="inline-block w-5 h-5 align-middle"><circle cx="12" cy="12" r="9" fill="none" stroke="#d97706" stroke-width="2.5"/><circle cx="12" cy="12" r="5.5" fill="none" stroke="#f59e0b" stroke-width="2"><animate attributeName="stroke-opacity" values="1;0.45;1" dur="2s" repeatCount="indefinite"/></circle><circle cx="12" cy="12" r="2.2" fill="none" stroke="#b45309" stroke-width="1.5"/></svg>' },
+            { code: '[кронштейны]', title: 'Кронштейны', svg: '<svg viewBox="0 0 24 22" class="inline-block w-5 h-5 align-middle"><path d="M4 2V18H21" fill="none" stroke="#cbd5e1" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/><path d="M4 10L12 18" stroke="#94a3b8" stroke-width="2"/></svg>' },
+            { code: '[помпа]', title: 'Дренажная помпа', svg: '<svg viewBox="0 0 26 18" class="inline-block w-6 h-4 align-middle"><rect x="4" y="3" width="18" height="12" rx="2" fill="#38bdf8" stroke="#0369a1" stroke-width="1.5"/><path d="M1 9H4M22 9H25" stroke="#93c5fd" stroke-width="2"/><circle cx="13" cy="9" r="3" fill="#0f172a"><animate attributeName="r" values="2.5;3.3;2.5" dur="1.2s" repeatCount="indefinite"/></circle></svg>' },
+            { code: '[отверстие]', title: 'Отверстие в стене', svg: '<svg viewBox="0 0 24 20" class="inline-block w-6 h-5 align-middle"><rect x="1" y="1" width="22" height="18" rx="1" fill="#64748b" stroke="#334155" stroke-width="1.5"/><circle cx="12" cy="10" r="5" fill="#0f172a" stroke="#94a3b8" stroke-width="1.5"/></svg>' },
+            { code: '[штроба]', title: 'Штроба', svg: '<svg viewBox="0 0 24 20" class="inline-block w-6 h-5 align-middle"><rect x="1" y="1" width="22" height="18" rx="1" fill="#64748b" stroke="#334155" stroke-width="1.5"/><rect x="9" y="1" width="6" height="18" fill="#0f172a"/><path d="M12 2V18" stroke="#f59e0b" stroke-width="1.2" stroke-dasharray="2 2"><animate attributeName="stroke-dashoffset" from="0" to="8" dur="1.4s" repeatCount="indefinite"/></path></svg>' }
+        ];
+        function renderChatTextWithStickers(text) {
+            let html = escapeChatHtml(text || '');
+            HVAC_STICKERS.forEach(st => {
+                html = html.split(escapeChatHtml(st.code)).join(`<span title="${st.title}" class="inline-flex items-center mx-0.5">${st.svg}</span>`);
+            });
+            return html;
+        }
         const NICK_COLORS = ['#38bdf8','#34d399','#a78bfa','#fb7185','#f472b6','#2dd4bf','#60a5fa','#c084fc','#4ade80','#fb923c'];
         function getNickColor(name) {
             const s = String(name || '').trim().toLowerCase();
@@ -4605,7 +4653,9 @@
             const p = document.getElementById('chatEmojiPanel');
             if (!p) return;
             if (!p.innerHTML.trim()) {
-                p.innerHTML = CHAT_EMOJIS.map(em => `<button type="button" onclick="insertChatEmoji('${em}')" class="text-lg hover:bg-slate-800 rounded-lg px-1.5 py-0.5 transition">${em}</button>`).join('');
+                const emHtml = CHAT_EMOJIS.map(x => `<button type="button" onclick="insertChatEmoji('${x.em}')" title="${x.label}" class="emoji-anim text-lg hover:bg-slate-800 rounded-lg px-1.5 py-0.5 transition">${x.em}</button>`).join('');
+                const stHtml = HVAC_STICKERS.map(st => `<button type="button" onclick="insertChatEmoji('${st.code}')" title="${st.title}" class="hover:bg-slate-800 rounded-lg px-1.5 py-1 border border-slate-700/80 transition">${st.svg}</button>`).join('');
+                p.innerHTML = `<div class="w-full flex flex-wrap gap-1">${emHtml}</div><div class="w-full flex flex-wrap gap-1 pt-1.5 mt-1 border-t border-slate-800">${stHtml}</div>`;
             }
             p.classList.toggle('hidden');
         }
@@ -4721,7 +4771,7 @@
                                             <span style="color:${nickColor};">${escapeChatHtml(sender)}</span>
                                             <span class="font-normal opacity-80 text-slate-300">${ts}</span>
                                         </div>
-                                        <div class="whitespace-pre-wrap break-words">${escapeChatHtml(msg.text || '')}</div>
+                                        <div class="whitespace-pre-wrap break-words">${renderChatTextWithStickers(msg.text || '')}</div>
                                     </div>
                                     <button type="button" onclick="deleteChatMessage('${msg.id}')" class="text-[11px] text-slate-500 hover:text-rose-400 px-1 py-1 rounded transition" title="Удалить сообщение">🗑️</button>
                                 </div>`;
@@ -4822,9 +4872,68 @@
             }
         }
 
+        let profilesUnsub = null;
+        function openProfilesModal() {
+            document.getElementById('profilesModal')?.classList.remove('hidden');
+            startProfilesListener();
+        }
+        function closeProfilesModal() {
+            document.getElementById('profilesModal')?.classList.add('hidden');
+        }
+        function startProfilesListener() {
+            if (profilesUnsub || typeof db === 'undefined' || !db) return;
+            const box = document.getElementById('profilesListBox');
+            const badge = document.getElementById('profilesCountBadge');
+            const summary = document.getElementById('profilesOnlineSummary');
+            try {
+                profilesUnsub = db.collection('installers').onSnapshot(snap => {
+                    const docs = [];
+                    snap.forEach(d => docs.push({ id: d.id, ...d.data() }));
+                    docs.sort((a, b) => (b.lastSeen || 0) - (a.lastSeen || 0));
+                    const now = Date.now();
+                    const onlineCount = docs.filter(d => d.lastSeen && (now - d.lastSeen) < 180000).length;
+                    if (badge) badge.innerText = String(docs.length);
+                    if (summary) summary.innerText = `Всего: ${docs.length} • Онлайн: ${onlineCount} (активность за 3 мин.)`;
+                    if (box) {
+                        if (!docs.length) {
+                            box.innerHTML = `<div class="text-center text-xs text-slate-500 py-8">Пока нет зарегистрированных профилей</div>`;
+                        } else {
+                            box.innerHTML = docs.map(p => {
+                                const name = p.displayName || p.userId || p.id;
+                                const isOnline = p.lastSeen && (now - p.lastSeen) < 180000;
+                                const dotCls = isOnline ? 'bg-emerald-400 shadow-[0_0_8px_#34d399]' : 'bg-slate-500';
+                                const lastTxt = p.lastSeen ? new Date(p.lastSeen).toLocaleString('ru-RU', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }) : '—';
+                                return `<div class="flex items-center justify-between gap-2 bg-slate-800/80 border border-slate-700 rounded-xl px-3 py-2.5">
+                                    <div class="flex items-center gap-2.5 min-w-0">
+                                        <span class="w-2.5 h-2.5 rounded-full shrink-0 ${dotCls}" title="${isOnline ? 'Онлайн' : 'Офлайн'}"></span>
+                                        <div class="min-w-0">
+                                            <div class="text-xs font-bold text-white truncate">${escapeChatHtml(name)}</div>
+                                            <div class="text-[10px] text-slate-400">${isOnline ? 'Онлайн' : 'Был в сети: ' + lastTxt}</div>
+                                        </div>
+                                    </div>
+                                    <button type="button" onclick="deleteInstallerProfile('${escapeChatHtml(p.id).replace(/'/g, "\\'")}')" class="text-xs text-slate-400 hover:text-rose-400 px-2 py-1 rounded-lg hover:bg-rose-950/50 transition" title="Удалить профиль">🗑️</button>
+                                </div>`;
+                            }).join('');
+                        }
+                    }
+                }, () => {
+                    if (box) box.innerHTML = `<div class="text-center text-xs text-amber-300 py-8">Нет доступа к коллекции installers (проверьте правила Firebase)</div>`;
+                });
+            } catch (e) {}
+        }
+        async function deleteInstallerProfile(id) {
+            if (!id || !confirm(`Удалить профиль «${id}» из списка?`)) return;
+            try {
+                await db.collection('installers').doc(id).delete();
+                showToast(`Профиль «${id}» удалён`);
+            } catch (err) {
+                showToast('Не удалось удалить профиль (проверьте правила Firebase)');
+            }
+        }
+
         window.onload = function () {
             loadState();
-            setTimeout(() => { startChatListener(); startFeedbackListener(); }, 1200);
+            setTimeout(() => { startChatListener(); startFeedbackListener(); startProfilesListener(); }, 1200);
         };
     </script>
 </body>
