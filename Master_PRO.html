@@ -4930,7 +4930,7 @@
                                         <span class="w-2.5 h-2.5 rounded-full shrink-0 ${dotCls}" title="${isOnline ? 'Онлайн' : 'Офлайн'}"></span>
                                         <div class="min-w-0">
                                             <div class="text-xs font-bold text-white truncate">${escapeChatHtml(name)}</div>
-                                            <div class="text-[10px] text-slate-400">${isOnline ? 'Онлайн' : 'Был в сети: ' + lastTxt}</div>
+                                            <div class="text-[10px] text-slate-400">${isOnline ? 'Онлайн' : 'Был в сети: ' + lastTxt}${p.pin ? ` • <span class="text-amber-300 font-bold">PIN: ${escapeChatHtml(p.pin)}</span>` : ''}</div>
                                         </div>
                                     </div>
                                     <button type="button" onclick="deleteInstallerProfile('${escapeChatHtml(p.id).replace(/'/g, "\\'")}')" class="text-xs text-slate-400 hover:text-rose-400 px-2 py-1 rounded-lg hover:bg-rose-950/50 transition" title="Удалить профиль">🗑️</button>
