@@ -245,6 +245,15 @@
     <style>
         @keyframes emojiPop { 0%, 100% { transform: scale(1) rotate(0deg); } 50% { transform: scale(1.2) rotate(-6deg); } }
         .emoji-anim:hover { animation: emojiPop 0.6s ease-in-out infinite; }
+        @media (max-width: 640px) {
+            input, select, textarea { font-size: 16px !important; }
+            .overflow-x-auto { -webkit-overflow-scrolling: touch; }
+            header .flex-wrap > button, header .flex-wrap > div { font-size: 12px; }
+            #chatModal > div, #feedbackInboxModal > div, #profilesModal > div, #historyModal > div {
+                max-height: 92dvh !important;
+            }
+            #chatInput { min-height: 42px; }
+        }
     </style>
 </head>
 <body class="text-slate-100 min-h-screen pb-16 selection:bg-cyan-500 selection:text-white">
@@ -687,6 +696,7 @@
                             <button onclick="setTab('mat')" id="tab_mat" class="px-3 py-1.5 rounded-lg text-xs sm:text-sm font-semibold text-slate-300 hover:text-white transition">📦 Материалы</button>
                             <button onclick="setTab('active')" id="tab_active" class="px-3 py-1.5 rounded-lg text-xs sm:text-sm font-bold text-amber-400 hover:text-amber-300 transition">🔥 В смете</button>
                         </div>
+                        <button type="button" onclick="clearQuantities()" class="px-2.5 py-2 rounded-xl bg-rose-950/70 hover:bg-rose-900 text-rose-200 border border-rose-500/40 text-xs sm:text-sm font-bold transition shrink-0" title="Обнулить все выбранные работы и материалы в текущей системе">✕</button>
                         <div class="relative flex-1 min-w-[200px]">
                             <input type="text" id="searchInput" oninput="renderAll()" placeholder="🔍 Быстрый поиск (труба, помпа, осмотр, VRF...)" class="pro-input w-full rounded-xl pl-3.5 pr-8 py-2 text-xs sm:text-sm font-medium placeholder-slate-400">
                         </div>
@@ -911,7 +921,6 @@
                 <div class="p-4 border-t border-slate-800 bg-slate-950 flex flex-wrap justify-between items-center gap-2">
                     <div class="flex flex-wrap items-center gap-2">
                         <button type="button" onclick="deleteSelectedEstimates()" class="bg-rose-900/80 hover:bg-rose-700 text-rose-100 text-xs font-bold px-3 py-2 rounded-xl border border-rose-500/40 transition">🗑 Удалить выбранные</button>
-                        <button onclick="exportHistoryJson()" class="text-xs text-slate-300 underline font-medium">Скачать резервную копию (.json)</button>
                     </div>
                     <button onclick="toggleHistoryModal()" class="bg-slate-800 text-white text-xs font-bold px-4 py-2 rounded-xl">Закрыть</button>
                 </div>
@@ -1930,14 +1939,14 @@
         }
 
         function startRealtimeProjectsSync() {
-            db.collection("estimates").onSnapshot((snapshot) => {
+            db.collection("estimates_v3").onSnapshot((snapshot) => {
                 const deletedIds = getDeletedEstimateIds();
                 const cloudMap = new Map();
                 snapshot.forEach(doc => {
                     const data = doc.data();
                     const docId = (data && data.id) ? data.id : doc.id;
                     if (deletedIds.has(docId) || deletedIds.has(doc.id)) {
-                        db.collection("estimates").doc(doc.id).delete().catch(console.error);
+                        db.collection("estimates_v3").doc(doc.id).delete().catch(console.error);
                         return;
                     }
                     if (data && data.id) cloudMap.set(data.id, data);
@@ -1952,14 +1961,14 @@
         }
 
         function syncProjectsFromCloud(showNotification = false) {
-            db.collection("estimates").get().then((snapshot) => {
+            db.collection("estimates_v3").get().then((snapshot) => {
                 const deletedIds = getDeletedEstimateIds();
                 const cloudMap = new Map();
                 snapshot.forEach(doc => {
                     const data = doc.data();
                     const docId = (data && data.id) ? data.id : doc.id;
                     if (deletedIds.has(docId) || deletedIds.has(doc.id)) {
-                        db.collection("estimates").doc(doc.id).delete().catch(console.error);
+                        db.collection("estimates_v3").doc(doc.id).delete().catch(console.error);
                         return;
                     }
                     if (data && data.id) cloudMap.set(data.id, data);
@@ -2158,7 +2167,7 @@
             localStorage.setItem(LOCAL_HISTORY_KEY, JSON.stringify(savedObjects));
             updateHistoryBadge();
 
-            db.collection("estimates").doc(record.id).set(record).then(() => {
+            db.collection("estimates_v3").doc(record.id).set(record).then(() => {
                 const savedRec = savedObjects.find(o => o.id === record.id);
                 if (savedRec) delete savedRec.pendingCloudSync;
                 localStorage.setItem(LOCAL_HISTORY_KEY, JSON.stringify(savedObjects));
@@ -2173,7 +2182,7 @@
             if (!obj) return;
             obj.status = newStatus;
             localStorage.setItem(LOCAL_HISTORY_KEY, JSON.stringify(savedObjects));
-            db.collection("estimates").doc(id).update({ status: newStatus }).catch(console.error);
+            db.collection("estimates_v3").doc(id).update({ status: newStatus }).catch(console.error);
             renderHistoryList();
             showToast('Статус объекта обновлен!');
         }
@@ -2308,7 +2317,7 @@
             localStorage.setItem(LOCAL_HISTORY_KEY, JSON.stringify(savedObjects));
             updateHistoryBadge(); renderHistoryList();
             try {
-                await db.collection("estimates").doc(id).delete();
+                await db.collection("estimates_v3").doc(id).delete();
                 showToast('Проект удалён из облака');
             } catch (err) {
                 console.error(err);
@@ -4959,7 +4968,7 @@
             const ids = cbs.map(cb => cb.getAttribute('data-id')).filter(Boolean);
             for (const id of ids) {
                 markEstimateDeleted(id);
-                try { await db.collection('estimates').doc(id).delete(); } catch (e) {}
+                try { await db.collection('estimates_v3').doc(id).delete(); } catch (e) {}
             }
             savedObjects = savedObjects.filter(o => !ids.includes(o.id));
             try { localStorage.setItem(LOCAL_HISTORY_KEY, JSON.stringify(savedObjects)); } catch (e) {}
